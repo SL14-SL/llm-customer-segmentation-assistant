@@ -2,7 +2,74 @@
 
 [Back to project overview](../README.md)
 
-## Using the Text-to-SQL Assistant
+## Using the Generic Data Assistant
+
+Customer mode supports natural-language analytics against
+an imported structured dataset.
+
+The application displays the configured dataset title,
+provider, model, dimensions, available columns and
+optional example questions.
+
+### Example questions
+
+```text
+What is the total revenue?
+How many unique customers are there?
+Show the top 5 orders by revenue.
+What is the average delivery time for completed orders?
+Wie hoch ist der Gesamtumsatz je Region?
+```
+
+Available questions depend on the imported schema and
+business definitions.
+
+### Clarification example
+
+Ask:
+
+```text
+How many high-value orders are there?
+```
+
+If no high-value threshold has been defined, the assistant
+can request additional criteria.
+
+Example follow-up:
+
+```text
+At least 2,000 EUR in revenue.
+```
+
+The assistant combines the original question with the
+clarification answer.
+
+Completed queries do not retain analytical context for
+subsequent requests.
+
+### Unsupported requests
+
+The assistant rejects unsupported operations and requests
+that require unavailable information.
+
+Examples:
+
+```text
+Delete all cancelled orders.
+```
+
+```text
+What is the sales target for next year?
+```
+
+The second request is unsupported if sales targets are
+not represented by the dataset.
+
+Review generated SQL before using important business results.
+
+Query results can be downloaded as CSV.
+
+## Using the Customer Segmentation Assistant
 
 ### Example questions
 
@@ -61,7 +128,7 @@ rather than durable storage.
 
 The screenshots use the original scored development dataset, not the synthetic Docker data.
 
-### Result-limit enforcement
+### Result-limit enforcement in the customer segmentation demo
 
 Risk thresholds must be explicitly supplied by the user.
 
@@ -96,6 +163,15 @@ This mechanism controls result counts only. Filter
 interpretation, selected columns and ranking direction
 still depend on generated SQL.
 
+Generic customer mode additionally recognizes selected
+English and German result-count formulations.
+
+Recognized explicit counts are enforced before execution.
+
+Unrecognized formulations may depend on the model-generated
+LIMIT. This mechanism does not guarantee complete interpretation
+of every natural-language result-count request.
+
 ### Inspect and download results
 
 Expand **View generated SQL** to inspect the generated query.
@@ -110,7 +186,8 @@ automatically write result exports into the project directory.
 
 The Text-to-SQL policy permits:
 
-- A single SELECT against the unqualified `customers` table.
+- A single SELECT against the configured unqualified table:
+  `customers` in the reference demo or `dataset` in customer mode.
 - Column selection and aliases.
 - Comparisons and logical filters.
 - NULL checks.
@@ -269,7 +346,11 @@ tool observations.
 
 ## Command-line interface
 
-The CLI operates on the selected Text-to-SQL dataset.
+The CLI provides the original customer segmentation
+Text-to-SQL workflow using Ollama.
+
+Generic customer deployment is supported through the
+Streamlit application.
 
 Example:
 

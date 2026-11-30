@@ -118,3 +118,74 @@ jobs:
       - name: Remove container
         if: always()
         run: docker rm -f app-demo || true
+
+  customer-container:
+    name: Customer deployment smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    env:
+      SQL_DATA_DIR: ./customer_data/ci_smoke
+      SQL_HOST_PORT: "8504"
+      SQL_PROVIDER: openai
+      DATASET_METADATA: /customer_data/metadata.json
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          python-version: "3.12.9"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked --dev
+
+      - name: Configure host permissions
+        run: |
+          echo "SQL_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "SQL_GID=$(id -g)" >> "$GITHUB_ENV"
+
+      - name: Generate synthetic customer dataset
+        run: |
+          uv run --no-sync python scripts/build_customer_test_data.py \
+            --output customer_data/ci_smoke/source
+
+          cp customer_data/ci_smoke/source/metadata.json \
+            customer_data/ci_smoke/metadata.json
+
+      - name: Validate customer Compose configuration
+        run: |
+          docker compose -f compose.customer.yaml config --quiet
+
+      - name: Build customer application
+        run: |
+          docker compose -f compose.customer.yaml build app
+
+      - name: Import customer dataset
+        run: |
+          docker compose -f compose.customer.yaml run --rm prepare \
+            --source /customer_data/source/retail.parquet \
+            --database /customer_data/dataset.duckdb
+
+      - name: Start customer application
+        run: |
+          docker compose -f compose.customer.yaml up \
+            -d --no-build --wait --wait-timeout 120 app
+
+      - name: Verify customer deployment
+        run: |
+          docker compose -f compose.customer.yaml exec -T app python - \
+            < scripts/customer_container_smoke_test.py
+
+      - name: Container logs
+        if: always()
+        run: |
+          docker compose -f compose.customer.yaml logs app || true
+
+      - name: Stop customer deployment
+        if: always()
+        run: |
+          docker compose -f compose.customer.yaml down || true

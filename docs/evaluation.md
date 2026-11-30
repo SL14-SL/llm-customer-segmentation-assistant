@@ -1,420 +1,298 @@
-# Testing, CI and model evaluation
+# Testing, CI and Model Evaluation
 
 [Back to project overview](../README.md)
 
-## Validation and evaluation
+## Validation strategy
 
-The project separates automated software tests from live-model
-evaluation.
+The project separates three types of verification:
 
-Automated tests verify deterministic behavior. Live-model
-evaluations additionally exercise natural-language interpretation
-with a running Ollama model.
+- Automated software tests for deterministic application behavior.
+- Container smoke tests for reproducible deployment.
+- Live-model evaluations for natural-language interpretation
+  and analytical correctness.
 
-### Validation results
+Automated tests and container smoke tests do not require
+live model inference or external API credentials.
 
-Latest validation: 2026-11-27.
+## Automated software tests
 
-| Validation | Model | Result |
-| --- | --- | --- |
-| Automated test suite | Not required | 296 passed |
-| Streamlit integration tests (included above) | Not required | 18/18 |
-| Ruff linting | Not required | Passed |
-| Docker Compose validation | Not required | Passed |
-| Text-to-SQL reference evaluation | `qwen2.5-coder:3b` | 9/9 |
-| Single-segment tool-decision evaluation | `qwen2.5-coder:3b` | 7/7 |
-| Comparison clarification check | `qwen2.5:14b` | Passed |
-| Comparison end-to-end evaluation | `qwen2.5:14b` | 8/8 |
-| Docker image builds and health checks | Not required | Passed |
-| Docker environment configuration | Not required | Verified |
-| Deterministic smoke tests | Not required | Passed |
-| Docker Text-to-SQL functional verification | `qwen2.5-coder:3b` | Passed |
-| Docker comparison clarification and execution | `qwen2.5:14b` | Passed |
-| Docker deterministic scope rejection | Not required | Passed |
+Latest local validation: 2026-11-30.
 
-The automated test suite covers configuration, model communication,
-structured response validation, error handling, SQL policy enforcement,
-conversation state, criteria validation and controlled tool execution.
+| Validation | Result |
+|---|---:|
+| Automated test suite | 504 passed |
+| Ruff linting | Passed |
+| Customer container smoke test | Passed |
 
-The 18 Streamlit integration tests consist of seven Text-to-SQL
-tests and eleven comparison tests. They simulate model responses
-while exercising real conversation logic, validation and
-synthetic DuckDB queries.
-
-Automated tests and deterministic smoke tests do not require
-a running language model.
-
-Live-model evaluations verify natural-language interpretation
-and execution against defined reference cases.
-
-The evaluation suites are small development reference suites,
-not independent general-accuracy benchmarks.
-
-Results depend on the selected model, configuration, dataset
-and implementation version.
-
-### Automated checks
+Run the automated checks:
 
 ```bash
-uv run ruff check src tests scripts \
-  streamlit_app.py streamlit_agent_demo.py
-```
-
-```bash
+uv sync --locked --dev
+uv run ruff check .
 uv run pytest -q
 ```
 
 The test suite covers:
 
-- Structured decision parsing.
-- SQL policy enforcement.
-- Read-only query behavior.
-- Result-limit enforcement.
-- Clarification state.
-- Export behavior.
-- Tool argument validation.
-- Comparison criteria validation.
-- Probability threshold normalization.
-- Inclusive probability boundary handling.
-- Equivalent probability threshold handling.
-- Deterministic scope validation.
-- Unsupported requirements in clarification answers.
-- Rejection before model inference.
-- State-dependent action restrictions.
-- Tool-call limits.
-- Deterministic result reporting.
-- Synthetic dataset schema.
-- Dataset reproducibility.
-- Preservation of existing database files.
-- Failed database creation without publishing incomplete files.
+- Dataset import, schema inspection and metadata validation.
+- Provider configuration and model communication.
+- Structured decision parsing and error handling.
+- SQL policy enforcement and read-only execution.
+- Result-count enforcement and CSV exports.
+- Clarification and conversation state.
+- Reference case evaluation.
+- Comparison criteria and deterministic scope validation.
+- Controlled tool execution and deterministic reporting.
+- Streamlit application integration.
 
-Automated tests do not establish general natural-language
-accuracy.
+Automated software tests do not establish general
+natural-language accuracy.
 
-### Text-to-SQL reference evaluation
+## Generic customer application
+
+### Dataset capacity validation
+
+The application was evaluated using a reproducible synthetic
+retail dataset containing 100,000 rows and 30 columns.
+
+| Check | Result |
+|---|---|
+| CSV import | Passed |
+| Parquet import | Passed |
+| DuckDB import | Passed |
+| Imported data equivalence | Passed |
+| Persisted dataset dimensions | 100,000 × 30 |
+| Full dataset query | Passed |
+| Full CSV serialization | 18.99 MiB |
+| Non-root customer container | Passed |
+| Read-only customer data mount | Passed |
+| Browser inference with both providers | Passed |
+
+The three imported datasets were compared for value equivalence.
+
+The language model receives schema information and business
+context rather than the complete dataset.
+
+Numerical computation is performed locally by DuckDB.
+
+### Live-model evaluation
+
+Evaluation date: 2026-11-30.
+
+Expected results were calculated independently from the
+synthetic source dataset using pandas.
+
+| Reference case | OpenAI | Ollama |
+|---|---|---|
+| Order count | Passed | Passed |
+| Total revenue | Passed | Passed |
+| Distinct customers | Passed | Passed |
+| Revenue by region | Passed | Passed |
+| Top-five order ranking | Passed | Passed |
+| Filtered average delivery time | Passed | Passed |
+| Missing customer ratings, German question | Passed | Passed |
+| High-value order clarification | Passed | Passed |
+| Unavailable sales target | Passed | Passed |
+| Data modification request | Passed | Passed |
+
+### Model results
+
+| Model | Passed | Total duration |
+|---|---:|---:|
+| `gpt-5.4-2026-03-05` | 10/10 | 18.17 s |
+| `qwen2.5-coder:3b` | 10/10 | 182.86 s |
+
+The clarification case includes two model requests.
+
+The initial Ollama request took 112.45 seconds, likely
+including model-loading overhead.
+
+The remaining nine Ollama cases completed in 70.41 seconds.
+
+Response times depend on the execution environment,
+model configuration and available hardware.
+
+### Reproduce the evaluation
+
+Generate the synthetic dataset:
+
+```bash
+uv run python scripts/build_customer_test_data.py
+```
+
+Import the Parquet representation:
+
+```bash
+uv run python -m customer_segmentation_assistant.storage.import_data \
+  --source data/customer_evaluation/source/retail.parquet \
+  --database data/customer_evaluation/imported/from_parquet.duckdb
+```
+
+Generate the independent reference cases:
+
+```bash
+uv run python scripts/build_customer_evaluation_cases.py
+```
+
+Run the OpenAI evaluation with a configured API key:
+
+```bash
+uv run python scripts/evaluate_customer_dataset.py \
+  --provider openai \
+  --model gpt-5.4-2026-03-05
+```
+
+Alternatively, use a running Ollama server:
+
+```bash
+uv run python scripts/evaluate_customer_dataset.py \
+  --provider ollama \
+  --model qwen2.5-coder:3b
+```
+
+The dataset generator, importer and reference case generator
+do not overwrite existing outputs.
+
+Use a fresh evaluation directory or retain existing generated
+artifacts when repeating the evaluation.
+
+Reports are stored under `data/customer_evaluation/reports/`
+and are excluded from Git.
+
+### Customer-specific evaluation
+
+The generic evaluator supports:
+
+- Customer-specific datasets and business metadata.
+- Independently defined reference results.
+- Query, clarification and unsupported decisions.
+- Ordered and unordered result comparisons.
+- Optional expected column names.
+- Configurable numerical tolerances.
+- Clarification follow-up requests.
+- Structured JSON evaluation reports.
+
+Available configuration options:
+
+```bash
+uv run python scripts/evaluate_customer_dataset.py --help
+```
+
+No LLM-based judge is required for numerical result comparison.
+
+## Customer analytics reference applications
+
+The original customer segmentation and bounded comparison
+workflows have separate live-model reference suites.
+
+Latest live-model validation of these workflows: 2026-11-27.
+
+| Evaluation | Model | Result |
+|---|---|---:|
+| Customer segmentation Text-to-SQL | `qwen2.5-coder:3b` | 9/9 |
+| Single-segment tool decisions | `qwen2.5-coder:3b` | 7/7 |
+| Comparison clarification | `qwen2.5:14b` | Passed |
+| Bounded comparison end-to-end | `qwen2.5:14b` | 8/8 |
+
+The evaluations cover:
+
+- Customer counts, filtering, rankings and missing values.
+- Churn probability thresholds and clarification.
+- Contract selection and criteria normalization.
+- Unsupported requirement detection.
+- Controlled tool execution.
+- Correct aggregate calculations.
+- Complete segment coverage and deterministic reporting.
+
+### Reproduce reference evaluations
 
 ```bash
 OLLAMA_MODEL=qwen2.5-coder:3b \
 uv run python scripts/evaluate_assistant.py
 ```
 
-The reference evaluation passed all 9 cases on 2026-11-27
-using `qwen2.5-coder:3b`.
-
-| Reference case | Result |
-| --- | --- |
-| Customer count | Passed |
-| High-risk monthly contracts | Passed |
-| Missing total charges | Passed |
-| Average risk by contract | Passed |
-| Undefined risk threshold | Passed |
-| Combined tenure and probability filters | Passed |
-| Retention action distribution | Passed |
-| Highest monthly charges | Passed |
-| High-risk query after clarification | Passed |
-
-Query evaluation compares returned values while ignoring
-output aliases.
-
-Row order is checked when required.
-
-Standalone clarification wording requires manual review.
-The clarification response correctly requested the missing
-numerical risk threshold.
-
-Unsupported responses are verified separately and are not
-included in these nine reference cases.
-
-### Single-segment tool-decision evaluation
-
 ```bash
 OLLAMA_MODEL=qwen2.5-coder:3b \
 uv run python scripts/evaluate_tools.py
 ```
-
-The evaluation passed all 7 automatic checks on 2026-11-27
-using `qwen2.5-coder:3b`.
-
-| Reference case | Result |
-| --- | --- |
-| Monthly contracts with 80% threshold | Passed |
-| Two-year contracts with 40% threshold | Passed |
-| Annual contracts with 72% threshold | Passed |
-| Monthly contracts with 0% threshold | Passed |
-| Missing contract and threshold | Passed |
-| Missing threshold only | Passed |
-| Missing contract only | Passed |
-
-All three clarification responses were additionally reviewed
-manually and correctly requested only the missing criteria.
-
-These cases verify structured criteria extraction,
-probability normalization and deterministic next-action selection.
-
-They evaluate single-segment decisions rather than
-the complete comparison agent.
-
-### Comparison clarification check
 
 ```bash
 OLLAMA_MODEL=qwen2.5:14b \
 uv run python scripts/check_comparison_dialogue.py
 ```
 
-This live-model check verifies that a threshold follow-up
-preserves previously selected contract types.
-
-The check passed on 2026-11-27 using `qwen2.5:14b`.
-
-The verified dialogue consists of:
-
-1. A request to compare monthly and annual contracts.
-2. Extraction of both contract types without a default threshold.
-3. A clarification question requesting the missing probability.
-4. A follow-up supplying a minimum probability of 70%.
-5. Complete comparison criteria containing both original
-   contract types and the supplied threshold.
-
-The check requires a running Ollama model.
-
-### Comparison end-to-end evaluation
-
 ```bash
 OLLAMA_MODEL=qwen2.5:14b \
 uv run python scripts/evaluate_comparison.py
 ```
 
-The end-to-end evaluation passed all 8 reference cases
-on 2026-11-27 using `qwen2.5:14b`.
-
-| Reference case | Result |
-| --- | --- |
-| Monthly versus two-year contracts | Passed |
-| All three contract types | Passed |
-| Both segments empty | Passed |
-| Threshold clarification and follow-up | Passed |
-| Unsupported tenure filter | Passed |
-| Unsupported monthly-charge filter | Passed |
-| Different per-segment thresholds | Passed |
-| Unsupported filter in follow-up | Passed |
-
-The evaluation verifies:
-
-- Natural-language criteria extraction.
-- Probability threshold validation and normalization.
-- Clarification and conversation state.
-- Deterministic scope validation.
-- Controlled agent execution.
-- Validated tool calls.
-- Correct aggregate calculations.
-- Complete segment coverage.
-- Deterministic report generation.
-
-#### Model selection
-
-The comparison workflow uses `qwen2.5:14b` as its
-recommended model.
-
-Smaller models, including `qwen2.5-coder:3b`, demonstrated
-less reliable contract extraction and identification of
-unsupported requirements during model evaluation.
-
-The 14B model is therefore the default for the Docker
-comparison application.
-
-The 3B model remains the default for Text-to-SQL
-and single-segment tool-decision evaluation.
-
-Model selection balances interpretation reliability,
-memory requirements and inference time.
-
-The reference results apply to the tested models and cases.
-They do not establish equivalent accuracy for other models
-or arbitrary natural-language requests.
-
-### Targeted evaluation runs
-
 The Text-to-SQL and comparison evaluation scripts support
-the optional `--case` argument.
+targeted execution through the `--case` argument.
 
-For example:
+The comparison workflow uses the 14B model because smaller
+models demonstrated less reliable criteria extraction and
+unsupported requirement identification during development.
 
-```bash
-OLLAMA_MODEL=qwen2.5:14b \
-uv run python scripts/evaluate_comparison.py \
-  --case both_segments_empty
-```
+## Continuous integration
 
-Multiple cases can be selected:
+GitHub Actions is configured to run:
 
-```bash
-OLLAMA_MODEL=qwen2.5:14b \
-uv run python scripts/evaluate_comparison.py \
-  --case both_segments_empty \
-  --case threshold_follow_up
-```
+| Job | Verification |
+|---|---|
+| Lint and tests | Ruff and the complete software test suite |
+| Text-to-SQL container | Application health and deterministic dataset queries |
+| Comparison container | Application health and deterministic tool execution |
+| Customer deployment | Dataset generation, import, startup and customer smoke test |
 
-Without `--case`, the complete reference suite is executed.
+The customer deployment smoke test verifies:
 
-Targeted runs reduce inference time during debugging and
-regression analysis.
+- Non-root container execution.
+- Customer configuration.
+- Streamlit server health.
+- Read-only customer data.
+- Expected dataset dimensions.
+- Deterministic reference queries.
+- Full dataset query and CSV serialization.
 
-A targeted run does not replace a complete evaluation after
-changes affecting shared prompts or execution logic.
-
-### Docker verification
-
-Both containerized applications were successfully verified
-on 2026-11-27.
-
-The applications use a shared Ollama server with
-independently configured language models.
-
-| Application | Model |
-| --- | --- |
-| Text-to-SQL | `qwen2.5-coder:3b` |
-| Bounded Segment Comparison | `qwen2.5:14b` |
-
-#### Infrastructure verification
-
-| Check | Result |
-| --- | --- |
-| Application image builds | Passed |
-| Model initialization | Passed |
-| Ollama health check | Passed |
-| Text-to-SQL health check | Passed |
-| Comparison health check | Passed |
-| Independent model configuration | Verified |
-| Shared Ollama endpoint | Verified |
-| Network timeout configuration | Verified |
-| Persistent model and database volumes | Verified |
-| Shared application theme | Verified |
-
-#### Deterministic smoke tests
-
-Both reusable smoke scripts were successfully executed
-inside the application containers.
-
-The Text-to-SQL smoke test verified the expected dataset
-of 300 synthetic customers.
-
-The comparison smoke test verified:
-
-- Exactly two completed tool calls.
-- Correct monthly-contract customer count.
-- Correct annual-contract customer count.
-- Inclusion of both contract types in the computed report.
-
-The comparison smoke test uses a deterministic planner
-and an isolated synthetic database.
-
-Neither smoke test requires live model inference.
-
-#### Live Text-to-SQL verification
-
-The containerized application was verified through
-the Streamlit interface using its configured 3B model.
-
-| Scenario | Verified behavior |
-| --- | --- |
-| Customer count | Correct result of 300 customers |
-| Undefined high-risk threshold | Appropriate clarification question |
-| Clarification follow-up | Correct interpretation of a 70% threshold |
-| Ranked customer selection | Five matching customers in descending risk order |
-| Result presentation | Dataframe, SQL inspection and CSV download controls |
-
-#### Live comparison verification
-
-The complete comparison workflow was verified through
-the Streamlit interface using its configured 14B model.
-
-The verified workflow includes:
-
-1. Extraction of monthly and annual contract types.
-2. Clarification of the missing probability threshold.
-3. Interpretation of a shared inclusive minimum of 70%.
-4. Display and explicit confirmation of recognized filters.
-5. Two validated tool calls.
-6. A valid completion action.
-7. Deterministic report generation.
-
-The computed report matched the expected synthetic
-fixture results:
-
-| Contract | Customer count | Average monthly charges | Average predicted churn probability |
-| --- | ---: | ---: | ---: |
-| Month-to-month | 2 | 75.00 | 75% |
-| One year | 1 | 70.00 | 85% |
-
-The interface displayed the model actions, aggregate
-observations, completed tool-call count and computed report.
-
-An additional request containing an unsupported customer
-tenure filter was correctly rejected.
-
-No execution button or computed report was displayed
-for the unsupported request.
-
-#### Resource considerations
-
-Model inference was verified using sequential requests
-to both applications.
-
-Concurrent inference, initial model loading and model
-switching may increase response times, particularly
-on resource-constrained hardware.
-
-The network timeout defaults to 180 seconds and can
-be adjusted through `OLLAMA_TIMEOUT_SECONDS`.
-
-See [System scope and design boundaries](scope.md)
-for additional resource and deployment considerations.
-
-These functional checks complement the automated software
-tests and local live-model reference evaluations.
-
-### Evaluation methodology and interpretation
-
-The reference cases informed prompt changes and implementation
-decisions during development.
-
-They constitute small development evaluation suites rather
-than independent general-accuracy benchmarks.
-
-Results depend on the tested model, model configuration,
-dataset and evaluation cases.
-
-Deterministic scope checks cover known unsupported patterns
-but cannot guarantee complete interpretation of natural
-language.
-
-The comparison interface requires the user to review the
-recognized filters before execution.
-
-Generated evaluation reports are stored under:
-
-```text
-data/evaluation/
-```
-
-These local evaluation artifacts are excluded from Git.
-
-## Continuous integration and reusable smoke tests
-
-The workflow runs lint and all automated tests plus a two-entry container matrix (Text-to-SQL and comparison). The container jobs build the same application image independently, check Streamlit server health, verify synthetic database access or deterministic agent execution and clean up their containers. No model downloads are required. Health alone does not verify UI execution; the AppTest suite covers that separately.
-
-Run the reusable checks locally from the repository root:
+Run against an active synthetic customer deployment:
 
 ```bash
-SMOKE_DIR=$(mktemp -d)
-uv run python -m customer_segmentation_assistant.demo.text_to_sql \
-  --database "$SMOKE_DIR/text_sql_demo.duckdb"
-CUSTOMER_DATABASE="$SMOKE_DIR/text_sql_demo.duckdb" \
-  uv run python scripts/smoke/verify_text_to_sql.py
-uv run python scripts/smoke/verify_comparison.py \
-  --database "$SMOKE_DIR/comparison.duckdb"
-rm -r -- "$SMOKE_DIR"
-unset SMOKE_DIR
+docker compose -f compose.customer.yaml exec -T app python - \
+  < scripts/customer_container_smoke_test.py
 ```
 
-`bash scripts/smoke/wait_for_health.sh 8502` checks a running application (use 8503 for comparison). CI passes the Python scripts to the container through standard input rather than packaging test scripts into the image. The comparison smoke test requires a new database path. The new workflow is implemented but its GitHub Actions execution remains to be verified.
+The script expects the synthetic retail evaluation dataset.
+
+No live model requests are made during this smoke test.
+
+Streamlit server health alone does not establish successful
+UI execution or model connectivity.
+
+## Evaluation limitations
+
+The reference cases are development evaluation suites,
+not independent general-purpose accuracy benchmarks.
+
+Results apply to the tested datasets, models, configurations
+and reference questions.
+
+Result-based evaluation accepts equivalent SQL queries.
+However, identical results do not guarantee complete
+semantic equivalence.
+
+For example, Ollama omitted a requested secondary sorting
+criterion in the top-five ranking case. The returned rows
+remained correct because the highest revenue values
+were distinct.
+
+Clarification and unsupported response wording require
+additional manual review.
+
+SQL validation restricts permitted operations but cannot
+guarantee that a query represents the user's intent.
+
+Customer deployments should therefore be evaluated against
+representative questions and independently verified
+business results.
+
+See [System scope](scope.md) for additional limitations.

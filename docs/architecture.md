@@ -39,15 +39,45 @@ configured language models before the dependent applications start.
 Both models are stored in the same persistent Ollama volume.
 The applications can select different models independently.
 
+### Generic customer deployment
+
+```mermaid
+flowchart TD
+    S["CSV / Parquet / DuckDB"] --> P["Prepare container"]
+    P --> D["Imported DuckDB dataset"]
+    M["Optional business metadata"] --> A["Application container"]
+    D -->|"Read-only access"| A
+    U["Local user"] --> A
+    A --> O["OpenAI or Ollama"]
+    A --> R["SQL, result table and CSV"]
+```
+
+The customer deployment uses a separate `compose.customer.yaml`
+configuration.
+
+The prepare container imports a single source table or view into
+a physical DuckDB table named `dataset`. It runs without network access.
+
+The application runs as a non-root user and accesses the customer
+directory through a read-only mount.
+
+OpenAI and Ollama are supported as alternative generation providers.
+The selected provider is configured explicitly.
+
+Unlike the reference deployment, the customer configuration does
+not start its own Ollama server.
+
 ### Text-to-SQL execution flow
 
 ```mermaid
 flowchart TD
-    A["Customer question"] --> B["Local Ollama model"]
+    A["User question"] --> P["Structured decision generation"]
+    M["Dataset schema and business metadata"] --> P
+    P --> B["Selected generation provider"]
     B --> C{"Validated decision"}
 
     C -->|Clarification| D["Ask for missing criteria"]
-    D --> B
+    D --> P
 
     C -->|Unsupported| E["Explain unsupported requirement"]
 
@@ -65,8 +95,14 @@ executes the query.
 The model does not calculate the returned metrics or generate
 customer result rows.
 
-Individual customer records are queried locally and are not
-included in the model prompt.
+Dataset rows and query result tables are processed locally
+and are not included in generation prompts.
+
+In customer mode, the provider receives the question,
+clarification context, dataset schema and optional business metadata.
+
+Both providers use the same downstream decision validation,
+SQL policy and result execution logic.
 
 #### Decision types
 
@@ -203,44 +239,84 @@ verifiable completion.
 src/customer_segmentation_assistant/
 ├── config.py
 ├── cli.py
-├── llm/           # client, exceptions, error_messages
-├── text_to_sql/   # assistant, decisions, prompts, row_limits
+├── llm/           # Ollama and OpenAI clients, error handling
+├── text_to_sql/   # decisions, prompts, row limits, evaluation
 ├── comparison/    # request, scope, conversation, agent
-├── segments/      # criteria, extraction, conversation, dispatch, tools
-├── storage/       # database, sql_policy, export
+├── segments/      # criteria, extraction, dispatch, tools
+├── storage/       # database, SQL policy, import, schema, export
 ├── demo/          # text_to_sql, comparison
 ├── experiments/   # result_summary
-└── ui/            # theme
+└── ui/            # theme, deployment configuration
 ```
 
 | Component | Responsibility |
 | --- | --- |
 | `config.py` | Shared model, endpoint and timeout configuration |
 | `llm/client.py` | Structured Ollama generation; HTTP, timeout and response validation |
+| `llm/openai_client.py` | OpenAI Structured Outputs, provider configuration and typed communication errors |
 | `llm/exceptions.py`, `llm/error_messages.py` | Typed failures and actionable interface messages |
-| `text_to_sql/assistant.py` | Structured decisions and result-limit enforcement |
-| `text_to_sql/decisions.py`, `prompts.py`, `row_limits.py` | Decision parsing, schema instructions and explicit count rules |
+| `text_to_sql/assistant.py` | Structured decision generation, provider selection and result-limit enforcement |
+| `text_to_sql/decisions.py` | Structured decision parsing and validation |
+| `text_to_sql/prompts.py` | Customer segmentation prompt instructions |
+| `text_to_sql/dataset_prompt.py` | Schema-driven prompts and customer-specific business context |
+| `text_to_sql/row_limits.py` | Explicit result-count enforcement |
+| `text_to_sql/evaluation.py` | Reference case execution and deterministic result comparison |
 | `comparison/request.py`, `scope.py` | Extraction, normalization and known unsupported requirement checks |
 | `comparison/conversation.py`, `agent.py` | Criteria state, bounded execution and deterministic reports |
 | `segments/criteria.py` | Shared contract and probability validation; no database or model dependencies |
 | `segments/extraction.py`, `conversation.py` | Single-segment extraction and clarification |
 | `segments/dispatch.py`, `tools.py` | Allowlisted tool dispatch and parameterized aggregates |
-| `storage/` | Read-only database access, SQL policy and exports |
+| `storage/import_data.py` | CSV, Parquet and DuckDB import with dataset size validation |
+| `storage/schema.py` | Dataset inspection and business metadata validation |
+| `storage/database.py` | Read-only database access and query execution |
+| `storage/sql_policy.py` | SQL parsing and permitted-operation validation |
+| `storage/export.py` | Query result exports |
 | `demo/` | Reproducible synthetic datasets |
 | `experiments/result_summary.py` | Isolated model-written explanation experiment, not used in either UI report |
+| `ui/config.py` | Demo and customer mode configuration |
 | `ui/theme.py` | Shared visual styling |
 
-Both root Streamlit entrypoints and the CLI use the same application package. All five model integrations use the common Ollama client, which rejects incomplete outer responses and exposes typed connection, timeout, HTTP and response errors. No automatic retries are performed.
+Both root Streamlit entrypoints and the CLI use the same
+application package.
+
+The Text-to-SQL web application supports Ollama and OpenAI.
+The comparison workflow and original CLI retain their
+Ollama-based execution paths.
+
+Provider clients validate responses and expose typed
+communication errors. Automatic retries and provider fallback
+are not performed.
 
 Model-extracted probabilities are rounded to 12 decimal places after validation. Direct analytical tool arguments retain their numerical precision. The shared criteria module has no model or database dependencies.
 
 ## Repository organization
 
+### Application
+
 - `streamlit_app.py`, `streamlit_agent_demo.py`: web entrypoints.
-- `compose.yaml`, `Dockerfile`: local deployment.
 - `.streamlit/config.toml`: native theme settings.
+
+### Deployment and configuration
+
+- `Dockerfile`: shared application image.
+- `compose.yaml`: reference application deployment.
+- `compose.customer.yaml`: isolated customer deployment.
+- `.env.example`: customer deployment configuration template.
+
+### Data generation and evaluation
+
+- `scripts/build_customer_test_data.py`: reproducible synthetic capacity dataset.
+- `scripts/build_customer_evaluation_cases.py`: independent reference results.
+- `scripts/evaluate_customer_dataset.py`: generic customer evaluation.
+- `evaluation/`, `scripts/evaluate_*.py`, `scripts/check_comparison_dialogue.py`: reference application model evaluations.
+
+### Testing and continuous integration
+
 - `tests/unit/`, `tests/integration/`, `tests/integration/ui/`: software verification.
-- `evaluation/`, `scripts/evaluate_*.py`, `scripts/check_comparison_dialogue.py`: live-model reference checks.
-- `scripts/smoke/`: reusable model-free deployment checks.
+- `scripts/smoke/`: reusable model-free reference deployment checks.
+- `scripts/customer_container_smoke_test.py`: model-free customer deployment verification.
 - `.github/workflows/ci.yml`: CI orchestration.
-- `docs/`: documentation, screenshots and original case studies.
+
+### Documentation
+
+- `docs/`: documentation, screenshots and case studies.
