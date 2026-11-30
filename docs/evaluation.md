@@ -67,6 +67,7 @@ retail dataset containing 100,000 rows and 30 columns.
 | Non-root customer container | Passed |
 | Read-only customer data mount | Passed |
 | Browser inference with both providers | Passed |
+| Browser CSV download and readability | Passed |
 
 The three imported datasets were compared for value equivalence.
 

@@ -43,6 +43,8 @@ metadata to generate structured query, clarification or unsupported decisions.
 
 DuckDB performs the actual numerical computation.
 
+![Generic Text-to-SQL assistant with regional revenue aggregation](docs/images/text-to-sql-overview.png)
+
 Customer deployments use a separate Docker Compose configuration with
 read-only data access and an explicitly selected generation provider.
 
@@ -97,6 +99,7 @@ Latest local validation: 2026-11-30.
 | Non-root customer deployment | Passed |
 | Read-only customer data mount | Passed |
 | Container inference with both providers | Passed |
+| Full dataset browser CSV download | Passed |
 
 The model evaluations use ten reference cases with independently
 calculated expected results on a synthetic retail dataset.
