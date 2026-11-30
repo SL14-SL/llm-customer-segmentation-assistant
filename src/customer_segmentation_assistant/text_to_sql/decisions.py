@@ -3,7 +3,10 @@
 import json
 from dataclasses import dataclass
 
-from customer_segmentation_assistant.storage.sql_policy import validate_sql
+from customer_segmentation_assistant.storage.sql_policy import (
+    DEFAULT_TABLE,
+    validate_sql,
+)
 
 
 @dataclass(frozen=True)
@@ -23,6 +26,8 @@ class UnsupportedDecision:
 
 def parse_decision(
     raw: str,
+    *,
+    table_name: str = DEFAULT_TABLE,
 ) -> QueryDecision | ClarificationDecision | UnsupportedDecision:
     """Accept exactly one supported decision from a JSON response."""
     try:
@@ -55,7 +60,7 @@ def parse_decision(
     value = value.strip()
 
     if kind == "query":
-        validate_sql(value)
+        validate_sql(value, table_name=table_name)
         return QueryDecision(sql=value)
 
     if kind == "unsupported":

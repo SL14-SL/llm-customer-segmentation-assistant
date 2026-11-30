@@ -64,3 +64,93 @@ def test_conflicting_counts_require_clarification():
     )
 
     assert isinstance(result, ClarificationDecision)
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected_limit"),
+    [
+        (["Show the top 5 products."], 5),
+        (["Show me 10 orders."], 10),
+        (["Zeige mir 5 Produkte."], 5),
+        (["Zeige die ersten 7 Bestellungen."], 7),
+        (["Begrenze die Ergebnisse auf 20."], 20),
+        (["Zeige alle Bestellungen."], None),
+        (["Show all matching products."], None),
+        (
+            ["Show the top 5 products.", "Limit to 3."],
+            3,
+        ),
+        (
+            ["Show the top 5 products.", "Zeige alle Produkte."],
+            None,
+        ),
+    ],
+)
+def test_enforces_generic_result_limits(
+    messages,
+    expected_limit,
+):
+    result = enforce_row_limit(
+        QueryDecision(
+            sql=(
+                "SELECT product, revenue FROM dataset "
+                "ORDER BY revenue DESC LIMIT 99"
+            )
+        ),
+        messages,
+        table_name="dataset",
+        generic=True,
+    )
+
+    assert isinstance(result, QueryDecision)
+
+    query = parse_one(result.sql, read="duckdb")
+    limit = query.args.get("limit")
+
+    if expected_limit is None:
+        assert limit is None
+    else:
+        assert int(limit.expression.this) == expected_limit
+
+
+def test_preserves_generic_limit_for_unrecognized_phrase():
+    decision = QueryDecision(
+        sql=(
+            "SELECT product FROM dataset "
+            "ORDER BY revenue DESC LIMIT 3"
+        )
+    )
+
+    result = enforce_row_limit(
+        decision,
+        ["Zeige die drei umsatzstärksten Artikel."],
+        table_name="dataset",
+        generic=True,
+    )
+
+    assert result == decision
+
+
+def test_generic_conflicting_counts_require_clarification():
+    result = enforce_row_limit(
+        QueryDecision(
+            sql="SELECT * FROM dataset LIMIT 10"
+        ),
+        ["Show top 5 or top 10 products."],
+        table_name="dataset",
+        generic=True,
+    )
+
+    assert isinstance(result, ClarificationDecision)
+
+
+def test_generic_row_limit_rejects_unauthorized_table():
+    with pytest.raises(ValueError):
+        enforce_row_limit(
+            QueryDecision(
+                sql="SELECT * FROM customers"
+            ),
+            ["Show the top 5 customers."],
+            table_name="dataset",
+            generic=True,
+        )

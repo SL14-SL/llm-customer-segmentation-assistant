@@ -39,3 +39,46 @@ def test_accepts_reference_queries(case):
 def test_rejects_unsupported_queries(sql):
     with pytest.raises(ValueError):
         validate_sql(sql)
+
+
+def test_accepts_configured_table():
+    validate_sql(
+        "SELECT COUNT(*) FROM dataset",
+        table_name="dataset",
+    )
+
+
+def test_accepts_configured_table_case_insensitively():
+    validate_sql(
+        "SELECT COUNT(*) FROM DATASET",
+        table_name="dataset",
+    )
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT * FROM customers",
+        "SELECT * FROM other",
+        "SELECT * FROM main.dataset",
+        "SELECT * FROM information_schema.tables",
+        "SELECT * FROM read_parquet('/tmp/data.parquet')",
+        "SELECT * FROM read_csv('/tmp/data.csv')",
+        "SELECT * FROM dataset JOIN other ON TRUE",
+        "SELECT * FROM dataset; SELECT * FROM other",
+        "SELECT getenv('HOME') FROM dataset",
+        "SELECT * FROM 'data/example.parquet'",
+        "SELECT * FROM dataset UNION SELECT * FROM other",
+    ],
+)
+def test_rejects_unauthorized_generic_queries(sql):
+    with pytest.raises(ValueError):
+        validate_sql(sql, table_name="dataset")
+
+
+def test_rejects_empty_configured_table():
+    with pytest.raises(ValueError, match="Table name"):
+        validate_sql(
+            "SELECT COUNT(*) FROM dataset",
+            table_name=" ",
+        )
