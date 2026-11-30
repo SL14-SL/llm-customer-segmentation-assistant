@@ -24,6 +24,10 @@ Wie hoch ist der Gesamtumsatz je Region?
 Available questions depend on the imported schema and
 business definitions.
 
+![Revenue aggregation with generated SQL](images/text-to-sql-overview.png)
+
+![Ranked orders with selected output columns](images/text-to-sql-ranking.png)
+
 ### Clarification example
 
 Ask:
@@ -47,6 +51,8 @@ clarification answer.
 Completed queries do not retain analytical context for
 subsequent requests.
 
+![Clarification of an undefined business threshold](images/text-to-sql-clarification.png)
+
 ### Unsupported requests
 
 The assistant rejects unsupported operations and requests
@@ -64,6 +70,8 @@ What is the sales target for next year?
 
 The second request is unsupported if sales targets are
 not represented by the dataset.
+
+![Unavailable information and rejected data modification](images/text-to-sql-data-boundaries.png)
 
 Review generated SQL before using important business results.
 
@@ -181,6 +189,14 @@ displayed result.
 
 CSV content is prepared in memory. The web interface does not
 automatically write result exports into the project directory.
+
+The generic customer application also supports full dataset
+queries and CSV downloads.
+
+A browser-based download containing 100,000 rows and 30 columns
+was successfully verified using the synthetic retail dataset.
+
+![Full dataset query with 100,000 returned rows](images/text-to-sql-capacity.png)
 
 ### Supported SQL scope
 

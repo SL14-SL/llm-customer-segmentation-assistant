@@ -43,6 +43,8 @@ metadata to generate structured query, clarification or unsupported decisions.
 
 DuckDB performs the actual numerical computation.
 
+![Generic Text-to-SQL assistant with regional revenue aggregation](docs/images/text-to-sql-overview.png)
+
 Customer deployments use a separate Docker Compose configuration with
 read-only data access and an explicitly selected generation provider.
 
@@ -97,6 +99,7 @@ Latest local validation: 2026-11-30.
 | Non-root customer deployment | Passed |
 | Read-only customer data mount | Passed |
 | Container inference with both providers | Passed |
+| Full dataset browser CSV download | Passed |
 
 The model evaluations use ten reference cases with independently
 calculated expected results on a synthetic retail dataset.
@@ -237,6 +240,5 @@ See [System scope](docs/scope.md).
 - [English case study](docs/llm_customer_segmentation_case_study_en.pdf)
 - [Deutsche Projektübersicht](docs/llm_customer_segmentation_case_study_de.pdf)
 
-The existing case studies describe the original customer segmentation
-application. The generic assistant extends this foundation to
-customer-specific structured datasets.
+The case studies describe the generic Text-to-SQL assistant,
+its controlled execution, customer deployment and validation results.
