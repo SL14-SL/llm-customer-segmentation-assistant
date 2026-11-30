@@ -4,6 +4,9 @@ from unittest.mock import Mock
 
 import pytest
 
+from customer_segmentation_assistant.llm.exceptions import (
+    OpenAIConnectionError,
+)
 from customer_segmentation_assistant.storage.schema import (
     DatasetColumn,
     DatasetSchema,
@@ -209,3 +212,186 @@ def test_generic_non_query_decisions(
     )
 
     assert decision == expected
+
+
+def test_generates_openai_decision(
+    monkeypatch,
+    dataset_schema,
+):
+    openai_generate = Mock(
+        return_value=(
+            '{"kind":"query",'
+            '"sql":"SELECT SUM(revenue) FROM dataset"}'
+        )
+    )
+    ollama_generate = Mock()
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        openai_generate,
+    )
+    monkeypatch.setattr(
+        assistant,
+        "generate_structured_response",
+        ollama_generate,
+    )
+
+    decision = assistant.generate_decision(
+        "What is the total revenue?",
+        dataset_schema=dataset_schema,
+        provider="openai",
+        model="test-openai-model",
+    )
+
+    assert decision == QueryDecision(
+        sql="SELECT SUM(revenue) FROM dataset"
+    )
+
+    openai_generate.assert_called_once_with(
+        system=assistant.build_dataset_prompt(dataset_schema),
+        prompt="What is the total revenue?",
+        schema=assistant.DECISION_SCHEMA,
+        model="test-openai-model",
+        num_predict=512,
+    )
+
+    ollama_generate.assert_not_called()
+
+
+def test_openai_uses_provider_default_model(
+    monkeypatch,
+    dataset_schema,
+):
+    generate = Mock(
+        return_value=(
+            '{"kind":"query",'
+            '"sql":"SELECT COUNT(*) FROM dataset"}'
+        )
+    )
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        generate,
+    )
+
+    assistant.generate_decision(
+        "How many records?",
+        dataset_schema=dataset_schema,
+        provider="openai",
+    )
+
+    assert generate.call_args.kwargs["model"] is None
+
+
+def test_openai_failure_does_not_fallback_to_ollama(
+    monkeypatch,
+    dataset_schema,
+):
+    openai_generate = Mock(
+        side_effect=OpenAIConnectionError(
+            "Connection failed."
+        )
+    )
+    ollama_generate = Mock()
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        openai_generate,
+    )
+    monkeypatch.setattr(
+        assistant,
+        "generate_structured_response",
+        ollama_generate,
+    )
+
+    with pytest.raises(OpenAIConnectionError):
+        assistant.generate_decision(
+            "How many records?",
+            dataset_schema=dataset_schema,
+            provider="openai",
+        )
+
+    ollama_generate.assert_not_called()
+
+
+def test_ollama_failure_does_not_fallback_to_openai(
+    monkeypatch,
+    dataset_schema,
+):
+    ollama_generate = Mock(
+        side_effect=ConnectionError(
+            "Connection failed."
+        )
+    )
+    openai_generate = Mock()
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_structured_response",
+        ollama_generate,
+    )
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        openai_generate,
+    )
+
+    with pytest.raises(ConnectionError):
+        assistant.generate_decision(
+            "How many records?",
+            dataset_schema=dataset_schema,
+            provider="ollama",
+        )
+
+    openai_generate.assert_not_called()
+
+
+def test_openai_query_cannot_bypass_sql_validation(
+    monkeypatch,
+    dataset_schema,
+):
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        Mock(
+            return_value=(
+                '{"kind":"query",'
+                '"sql":"DELETE FROM dataset"}'
+            )
+        ),
+    )
+
+    with pytest.raises(ValueError):
+        assistant.generate_decision(
+            "Delete all records.",
+            dataset_schema=dataset_schema,
+            provider="openai",
+        )
+
+
+def test_rejects_unknown_provider(monkeypatch):
+    ollama_generate = Mock()
+    openai_generate = Mock()
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_structured_response",
+        ollama_generate,
+    )
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        openai_generate,
+    )
+
+    with pytest.raises(ValueError, match="Unsupported model provider"):
+        assistant.generate_decision(
+            "How many records?",
+            provider="unknown",
+        )
+
+    ollama_generate.assert_not_called()
+    openai_generate.assert_not_called()

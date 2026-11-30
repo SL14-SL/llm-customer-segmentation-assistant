@@ -18,6 +18,7 @@ def clean_environment(monkeypatch):
         "SQL_ASSISTANT_MODE",
         "CUSTOMER_DATABASE",
         "DATASET_METADATA",
+        "SQL_PROVIDER",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -135,3 +136,69 @@ def test_normalizes_mode(monkeypatch):
     )
 
     assert load_ui_config(DEFAULT_DATABASE).is_customer
+
+
+def test_demo_defaults_to_ollama():
+    config = load_ui_config(DEFAULT_DATABASE)
+
+    assert config.provider == "ollama"
+
+
+def test_customer_defaults_to_openai(monkeypatch):
+    monkeypatch.setenv(
+        "SQL_ASSISTANT_MODE",
+        "customer",
+    )
+    monkeypatch.setenv(
+        "CUSTOMER_DATABASE",
+        "data/dataset.duckdb",
+    )
+
+    config = load_ui_config(DEFAULT_DATABASE)
+
+    assert config.provider == "openai"
+
+
+@pytest.mark.parametrize(
+    ("mode", "provider"),
+    [
+        ("demo", "ollama"),
+        ("demo", "openai"),
+        ("customer", "ollama"),
+        ("customer", "openai"),
+    ],
+)
+def test_explicit_provider_selection(
+    monkeypatch,
+    mode,
+    provider,
+):
+    monkeypatch.setenv("SQL_ASSISTANT_MODE", mode)
+    monkeypatch.setenv(
+        "CUSTOMER_DATABASE",
+        "data/dataset.duckdb",
+    )
+    monkeypatch.setenv("SQL_PROVIDER", provider)
+
+    config = load_ui_config(DEFAULT_DATABASE)
+
+    assert config.provider == provider
+
+
+@pytest.mark.parametrize(
+    "provider",
+    ["", "unknown", "both"],
+)
+def test_rejects_invalid_provider(monkeypatch, provider):
+    monkeypatch.setenv("SQL_PROVIDER", provider)
+
+    with pytest.raises(ValueError, match="SQL_PROVIDER"):
+        load_ui_config(DEFAULT_DATABASE)
+
+
+def test_normalizes_provider(monkeypatch):
+    monkeypatch.setenv("SQL_PROVIDER", " OPENAI ")
+
+    config = load_ui_config(DEFAULT_DATABASE)
+
+    assert config.provider == "openai"

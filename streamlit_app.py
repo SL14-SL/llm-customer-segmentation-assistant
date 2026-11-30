@@ -11,8 +11,15 @@ import streamlit as st
 from customer_segmentation_assistant.config import DEFAULT_MODEL
 from customer_segmentation_assistant.llm.error_messages import (
     format_ollama_error,
+    format_openai_error,
 )
-from customer_segmentation_assistant.llm.exceptions import OllamaError
+from customer_segmentation_assistant.llm.exceptions import (
+    OllamaError,
+    OpenAIProviderError,
+)
+from customer_segmentation_assistant.llm.openai_client import (
+    get_openai_model,
+)
 from customer_segmentation_assistant.storage.database import (
     DEFAULT_DATABASE,
     query_dataframe,
@@ -52,6 +59,17 @@ apply_ui_theme()
 
 try:
     ui_config = load_ui_config(DEFAULT_DATABASE)
+    selected_model = (
+        get_openai_model()
+        if ui_config.provider == "openai"
+        else DEFAULT_MODEL
+    )
+
+    provider_label = (
+        "OpenAI"
+        if ui_config.provider == "openai"
+        else "Ollama"
+    )
 
     if not ui_config.database.is_file():
         raise FileNotFoundError(
@@ -68,7 +86,12 @@ try:
         else None
     )
 
-except (OSError, ValueError, duckdb.Error) as error:
+except (
+    OSError,
+    ValueError,
+    duckdb.Error,
+    OpenAIProviderError,
+) as error:
     st.error(f"Application configuration error: {error}")
     st.stop()
 
@@ -158,6 +181,8 @@ def process_question(question: str) -> dict:
         current_request,
         customer_messages=customer_messages,
         dataset_schema=dataset_schema,
+        provider=ui_config.provider,
+        model=selected_model,
     )
 
     if isinstance(decision, UnsupportedDecision):
@@ -247,8 +272,21 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("**Local model**")
-    st.code(DEFAULT_MODEL, language=None)
+    st.markdown("**Model provider**")
+    st.write(provider_label)
+
+    st.markdown("**Model**")
+    st.code(selected_model, language=None)
+
+    if ui_config.provider == "openai":
+        st.caption(
+            "Questions and dataset metadata are sent to OpenAI. "
+            "Query execution and result tables remain local."
+        )
+    else:
+        st.caption(
+            "Model requests are sent to the configured Ollama server."
+        )
 
     st.markdown("**Data access**")
     st.write(
@@ -307,7 +345,7 @@ if dataset_schema is None:
     st.title("Customer Segmentation Assistant")
     st.caption(
         "Ask a question, clarify your criteria, and explore the results. "
-        "Powered by a local language model."
+        f"Powered by {provider_label}."
     )
 
     if os.getenv("SYNTHETIC_DEMO") == "1":
@@ -372,7 +410,7 @@ if question and question.strip():
 
     try:
         with st.spinner(
-            "Preparing your answer with the local model..."
+            f"Preparing your answer with {provider_label}..."
         ):
             answer = process_question(question)
 
@@ -380,6 +418,12 @@ if question and question.strip():
         answer = {
             "role": "assistant",
             "content": format_ollama_error(error),
+        }
+
+    except OpenAIProviderError as error:
+        answer = {
+            "role": "assistant",
+            "content": format_openai_error(error),
         }
 
     except (
@@ -394,10 +438,13 @@ if question and question.strip():
             "role": "assistant",
             "content": (
                 "The request could not be completed. "
-                "Check that Ollama is running, or rephrase your question."
+                "Check the application configuration "
+                "or rephrase your question."
             ),
-            "error": str(error),
         }
+
+        if not ui_config.is_customer:
+            answer["error"] = str(error)
 
     st.session_state.messages.append(answer)
     st.rerun()

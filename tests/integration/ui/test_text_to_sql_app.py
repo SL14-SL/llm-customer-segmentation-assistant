@@ -13,6 +13,9 @@ from customer_segmentation_assistant.demo.text_to_sql import (
 from customer_segmentation_assistant.llm.exceptions import (
     OllamaConnectionError,
     OllamaTimeoutError,
+    OpenAIConnectionError,
+    OpenAIHTTPError,
+    OpenAIResponseError,
 )
 from customer_segmentation_assistant.storage import database
 from customer_segmentation_assistant.storage.import_data import (
@@ -30,6 +33,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("SQL_ASSISTANT_MODE", "demo")
     monkeypatch.delenv("CUSTOMER_DATABASE", raising=False)
     monkeypatch.delenv("DATASET_METADATA", raising=False)
+    monkeypatch.setenv("SQL_PROVIDER", "ollama")
     database_path = tmp_path / "customers.duckdb"
 
     create_text_sql_demo(database_path)
@@ -305,6 +309,7 @@ def customer_app(tmp_path, monkeypatch):
         "DATASET_METADATA",
         str(metadata_path),
     )
+    monkeypatch.setenv("SQL_PROVIDER", "ollama")
 
     # Customer mode must not display the legacy demo banner,
     # even if this flag is present.
@@ -564,3 +569,138 @@ def test_customer_application_rejects_missing_configuration(
     )
 
     model.assert_not_called()
+
+
+@pytest.fixture
+def openai_customer_app(customer_app, monkeypatch):
+    _, ollama_model = customer_app
+
+    monkeypatch.setenv("SQL_PROVIDER", "openai")
+    monkeypatch.setenv("OPENAI_MODEL", "test-openai-model")
+
+    openai_model = Mock(
+        return_value=json.dumps(
+            {
+                "kind": "query",
+                "sql": (
+                    "SELECT SUM(revenue) AS total_revenue "
+                    "FROM dataset"
+                ),
+            }
+        )
+    )
+
+    monkeypatch.setattr(
+        assistant,
+        "generate_openai_structured_response",
+        openai_model,
+    )
+
+    application = AppTest.from_file(
+        str(APP_PATH),
+        default_timeout=15,
+    ).run()
+
+    assert not application.exception
+
+    return application, openai_model, ollama_model
+
+
+def test_openai_customer_application_starts(
+    openai_customer_app,
+):
+    application, openai_model, ollama_model = (
+        openai_customer_app
+    )
+
+    assert any(
+        item.value == "OpenAI"
+        for item in application.sidebar.markdown
+    )
+
+    assert any(
+        "dataset metadata are sent to OpenAI" in item.value
+        for item in application.sidebar.caption
+    )
+
+    openai_model.assert_not_called()
+    ollama_model.assert_not_called()
+
+
+def test_openai_customer_application_executes_query(
+    openai_customer_app,
+):
+    application, openai_model, ollama_model = (
+        openai_customer_app
+    )
+
+    submit_question(
+        application,
+        "What is the total revenue?",
+    )
+
+    assert last_reply(application) == (
+        "Your query returned 1 row."
+    )
+
+    assert len(application.dataframe) == 1
+    assert application.dataframe[0].value.iloc[0, 0] == 425
+
+    arguments = openai_model.call_args.kwargs
+
+    assert arguments["model"] == "test-openai-model"
+    assert "Revenue excludes VAT." in arguments["system"]
+
+    assert "Product A" not in arguments["system"]
+    assert "Product B" not in arguments["system"]
+
+    message = application.session_state["messages"][-1]
+
+    assert b"total_revenue" in message["csv"]
+    assert b"425" in message["csv"]
+
+    openai_model.assert_called_once()
+    ollama_model.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            OpenAIConnectionError("Technical error"),
+            "Could not connect to OpenAI",
+        ),
+        (
+            OpenAIHTTPError(401),
+            "API credentials",
+        ),
+        (
+            OpenAIHTTPError(429),
+            "usage limit",
+        ),
+        (
+            OpenAIResponseError("Invalid response"),
+            "No SQL query has been accepted",
+        ),
+    ],
+)
+def test_openai_customer_application_handles_errors(
+    openai_customer_app,
+    error,
+    expected,
+):
+    application, openai_model, ollama_model = (
+        openai_customer_app
+    )
+
+    openai_model.side_effect = error
+
+    submit_question(
+        application,
+        "What is the total revenue?",
+    )
+
+    assert expected in last_reply(application)
+    assert len(application.dataframe) == 0
+
+    ollama_model.assert_not_called()

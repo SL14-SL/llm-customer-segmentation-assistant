@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+SUPPORTED_PROVIDERS = frozenset({"ollama", "openai"})
+
 
 @dataclass(frozen=True)
 class UIConfig:
@@ -12,6 +14,7 @@ class UIConfig:
     mode: str
     database: Path
     metadata_path: Path | None = None
+    provider: str = "ollama"
 
     @property
     def is_customer(self) -> bool:
@@ -33,6 +36,20 @@ def load_ui_config(default_database: Path) -> UIConfig:
     database = os.getenv("CUSTOMER_DATABASE", "").strip()
     metadata = os.getenv("DATASET_METADATA", "").strip()
 
+    default_provider = (
+        "openai" if mode == "customer" else "ollama"
+    )
+
+    provider = os.getenv(
+        "SQL_PROVIDER",
+        default_provider,
+    ).strip().lower()
+
+    if provider not in SUPPORTED_PROVIDERS:
+        raise ValueError(
+            "SQL_PROVIDER must be 'ollama' or 'openai'."
+        )
+
     if mode == "customer" and not database:
         raise ValueError(
             "CUSTOMER_DATABASE is required in customer mode."
@@ -47,4 +64,5 @@ def load_ui_config(default_database: Path) -> UIConfig:
         mode=mode,
         database=Path(database) if database else default_database,
         metadata_path=Path(metadata) if metadata else None,
+        provider=provider,
     )

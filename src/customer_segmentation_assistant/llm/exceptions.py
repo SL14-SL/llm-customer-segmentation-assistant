@@ -23,3 +23,33 @@ class OllamaHTTPError(OllamaError):
 
 class OllamaResponseError(OllamaError):
     """Raised when Ollama returns an invalid or incomplete response."""
+
+
+class OpenAIProviderError(RuntimeError):
+    """Base exception for OpenAI provider failures."""
+
+
+class OpenAIConfigurationError(OpenAIProviderError):
+    """Raised when the OpenAI configuration is invalid."""
+
+
+class OpenAIConnectionError(OpenAIProviderError):
+    """Raised when the OpenAI API cannot be reached."""
+
+
+class OpenAITimeoutError(OpenAIProviderError):
+    """Raised when an OpenAI request exceeds its timeout."""
+
+
+class OpenAIHTTPError(OpenAIProviderError):
+    """Raised when the OpenAI API returns an HTTP error."""
+
+    def __init__(self, status_code: int) -> None:
+        self.status_code = status_code
+        super().__init__(
+            f"OpenAI returned HTTP status {status_code}."
+        )
+
+
+class OpenAIResponseError(OpenAIProviderError):
+    """Raised when OpenAI returns an invalid or incomplete response."""
