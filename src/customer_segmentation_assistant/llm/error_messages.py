@@ -6,6 +6,12 @@ from customer_segmentation_assistant.llm.exceptions import (
     OllamaHTTPError,
     OllamaResponseError,
     OllamaTimeoutError,
+    OpenAIConfigurationError,
+    OpenAIConnectionError,
+    OpenAIHTTPError,
+    OpenAIProviderError,
+    OpenAIResponseError,
+    OpenAITimeoutError,
 )
 
 
@@ -52,4 +58,73 @@ def format_ollama_error(error: OllamaError) -> str:
     return (
         "An error occurred while communicating with Ollama. "
         "Please try again or check the server configuration."
+    )
+
+
+def format_openai_error(
+    error: OpenAIProviderError,
+) -> str:
+    """Convert an OpenAI error into an actionable message."""
+    if isinstance(error, OpenAIConfigurationError):
+        return str(error)
+
+    if isinstance(error, OpenAITimeoutError):
+        return (
+            "The OpenAI request timed out. "
+            "Try again or increase OPENAI_TIMEOUT_SECONDS."
+        )
+
+    if isinstance(error, OpenAIConnectionError):
+        return (
+            "Could not connect to OpenAI. "
+            "Check your internet connection."
+        )
+
+    if isinstance(error, OpenAIHTTPError):
+        if error.status_code == 401:
+            return (
+                "OpenAI rejected the API credentials. "
+                "Check OPENAI_API_KEY."
+            )
+
+        if error.status_code == 403:
+            return (
+                "Access to the OpenAI API was denied. "
+                "Check your project permissions and model access."
+            )
+
+        if error.status_code == 404:
+            return (
+                "The configured OpenAI model could not be accessed. "
+                "Check OPENAI_MODEL and model availability."
+            )
+
+        if error.status_code == 429:
+            return (
+                "OpenAI returned a rate or usage limit error. "
+                "Check your API usage limits and available credit."
+            )
+
+        if error.status_code >= 500:
+            return (
+                "OpenAI returned a server error. "
+                "Please try again later."
+            )
+
+        return (
+            f"OpenAI rejected the request "
+            f"(HTTP {error.status_code}). "
+            "Check the model and request configuration."
+        )
+
+    if isinstance(error, OpenAIResponseError):
+        return (
+            "OpenAI returned an incomplete or invalid response. "
+            "No SQL query has been accepted. "
+            "Please try again or rephrase your question."
+        )
+
+    return (
+        "The OpenAI request failed. "
+        "Check the provider configuration and try again."
     )

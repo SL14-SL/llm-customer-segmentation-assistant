@@ -1,231 +1,242 @@
-# Customer Segmentation Assistant
+# Text-to-SQL & Customer Analytics Assistant
 
-Local AI-powered customer analytics with natural-language queries,
-controlled tool execution and transparent, computed results.
+AI-powered analytics for structured business data with natural-language
+questions, validated read-only SQL and transparent, computed results.
 
-This portfolio project demonstrates two complementary approaches to connecting
-local language models to structured customer data:
+The application supports customer-specific datasets, configurable business
+definitions, OpenAI or local Ollama inference and reproducible evaluation.
 
-- **Text-to-SQL Assistant:** explore customer data using validated read-only SQL,
-  clarify ambiguous requests, inspect queries and download results.
-- **Bounded Segment Comparison:** compare customer groups through confirmed
-  criteria, restricted tool calls, visible model actions and deterministic reports.
-
-Both applications use Ollama, DuckDB and Streamlit. No external LLM API account,
-API key, cloud infrastructure or upstream churn service is required for the demos.
+The repository also includes two customer analytics reference applications
+demonstrating controlled SQL generation and bounded model-selected actions.
 
 ## Key capabilities
 
-| Capability | Text-to-SQL | Segment Comparison |
-| --- | --- | --- |
-| Natural-language input | Yes | Yes |
-| Clarification questions | Yes | Yes |
-| Read-only data access | Yes | Yes |
-| SQL | Generated and validated | Fixed and parameterized |
-| Explicit execution confirmation | No | Yes |
-| Bounded model-selected actions | No | Yes |
-| Inspectable execution | SQL and result table | Filters, actions and tool observations |
-| Numerical results | Computed by DuckDB | Computed by DuckDB |
-| Downloads | CSV | JSON |
-| Docker support | Yes | Yes |
+- CSV, Parquet and DuckDB data import.
+- One table or view with up to 100,000 rows and 30 columns.
+- Dynamic schema inspection and configurable business metadata.
+- Natural-language filtering, sorting, rankings and aggregations.
+- English and German questions.
+- Clarification of ambiguous requirements.
+- OpenAI Structured Outputs or local Ollama inference.
+- Validated read-only SQL execution.
+- Inspectable SQL, result tables and CSV downloads.
+- Automated reference evaluation with independently defined expected results.
+- Isolated, non-root Docker deployment.
+
+## Applications
+
+### 1. Generic Data Assistant
+
+Explore customer-specific structured datasets without writing SQL manually.
+
+Example questions:
+
+```text
+What is the total revenue?
+How many unique customers are there?
+Show the top 5 orders by revenue.
+Wie hoch ist der Gesamtumsatz je Region?
+```
+
+The assistant uses the imported dataset schema and optional business
+metadata to generate structured query, clarification or unsupported decisions.
+
+DuckDB performs the actual numerical computation.
+
+Customer deployments use a separate Docker Compose configuration with
+read-only data access and an explicitly selected generation provider.
+
+### 2. Customer Segmentation
+
+Explore customer segments and predicted churn probabilities using validated
+Text-to-SQL queries.
+
+```text
+What is the average churn probability for each contract type?
+```
+
+![Customer segmentation query](docs/images/customer-segmentation-query.png)
+
+Generated SQL remains visible and results can be downloaded as CSV.
+Ambiguous risk thresholds trigger clarification requests.
+
+The screenshot uses the original scored development dataset.
+
+### 3. Bounded Segment Comparison
+
+Compare customer groups using confirmed criteria, restricted tool calls
+and deterministic reports.
+
+```text
+Compare monthly and annual contracts with a minimum churn probability of 70%.
+```
+
+![Customer segment comparison](docs/images/customer-segmentation-comparison.png)
+
+The model extracts criteria and selects permitted actions.
+Python validates scope, controls execution and computes the final report.
+
+The comparison supports two or three contract types, one shared minimum
+churn probability and a fixed set of aggregate metrics.
+
+It is not an autonomous analyst.
+
+## Validation results
+
+Latest local validation: 2026-11-30.
+
+| Validation | Result |
+|---|---:|
+| Automated software tests | 504 passed |
+| Maximum validated dataset size | 100,000 × 30 |
+| CSV, Parquet and DuckDB imports | All passed |
+| Imported data equivalence | Passed |
+| OpenAI GPT-5.4 evaluation | 10/10 |
+| Ollama Qwen2.5-Coder 3B evaluation | 10/10 |
+| Full dataset CSV serialization | 18.99 MiB |
+| Non-root customer deployment | Passed |
+| Read-only customer data mount | Passed |
+| Container inference with both providers | Passed |
+
+The model evaluations use ten reference cases with independently
+calculated expected results on a synthetic retail dataset.
+
+| Provider | Total evaluation duration |
+|---|---:|
+| OpenAI GPT-5.4 | 18.17 s |
+| Ollama Qwen2.5-Coder 3B | 182.86 s |
+
+The Ollama run includes a substantially longer initial request,
+likely caused by model-loading overhead.
+
+These are development reference evaluations, not independent
+general-purpose accuracy benchmarks.
+
+See [Testing and evaluation](docs/evaluation.md).
 
 ## Quick start with Docker
 
-Requirements: Docker with Compose, internet access for initial downloads,
-and enough memory and disk space for the selected models. The defaults use
-approximately 11 GB of model storage in addition to container images and data.
-
-From the repository root:
+Run both built-in customer analytics demos:
 
 ```bash
 docker compose up --build -d
 ```
 
-| Application | Open locally | Dataset | Default model |
-| --- | --- | --- | --- |
-| Text-to-SQL | [localhost:8502](http://localhost:8502) | 300 fictional customers | `qwen2.5-coder:3b` |
-| Comparison | [localhost:8503](http://localhost:8503) | 6 fictional customers | `qwen2.5:14b` |
+Requirements: Docker with Compose, internet access for initial downloads
+and sufficient memory and disk space.
 
-The first startup downloads models sequentially. Check progress with:
+The default models require approximately 11 GB of model storage.
+
+| Application | Open locally | Default model |
+|---|---|---|
+| Customer Segmentation | [localhost:8502](http://localhost:8502) | `qwen2.5-coder:3b` |
+| Segment Comparison | [localhost:8503](http://localhost:8503) | `qwen2.5:14b` |
+
+Both demos use local Ollama inference and synthetic datasets.
+No external API key is required.
+
+Check startup progress:
 
 ```bash
 docker compose logs -f model-init comparison-model-init
 docker compose ps -a
 ```
 
-Both apps share one Ollama server, with separate datasets and model settings.
-The default Docker configuration uses CPU inference. On slower hardware,
-avoid concurrent requests; the larger comparison model may take longer to load.
-
-Stop the environment with:
+Stop the environment:
 
 ```bash
 docker compose down
 ```
 
 Named volumes preserve downloaded models and databases.
-For local installation, model selection, configurable timeouts and troubleshooting,
-see [Installation and configuration](docs/getting-started.md).
 
-## Application demos
-
-### 1. Text-to-SQL Assistant
-
-Ask questions such as:
-
-```text
-How many customers are in the dataset?
-```
-
-Expected result in the synthetic demo: **300 customers**.
-
-```text
-What is the average churn probability for each contract type?
-```
-
-The assistant proposes a structured query, clarification or unsupported decision.
-Python validates SQL before read-only execution. Generated SQL remains visible,
-and the resulting table can be downloaded as CSV.
-
-![Customer segmentation query with generated SQL and results](docs/images/customer-segmentation-query.png)
-
-The screenshot uses the original scored development dataset, not the 300-customer
-synthetic demo. Additional screenshots and clarification examples are in
-[Application usage](docs/usage.md).
-
-Risk categories have no predefined thresholds. For example, asking for
-high-risk customers may trigger a request for an explicit minimum probability.
-After a completed query, a new question starts an independent request.
-
-### 2. Bounded Segment Comparison
-
-Enter:
-
-```text
-Compare monthly and annual contracts with a minimum churn probability of 70%.
-```
-
-Review the recognized filters and select **Run this comparison**.
-
-| Contract | Customers | Average monthly charges | Average predicted churn probability |
-| --- | ---: | ---: | ---: |
-| Month-to-month | 2 | 75.00 | 75% |
-| One year | 1 | 70.00 | 85% |
-
-These values come from the six-customer synthetic fixture. No currency is specified.
-
-![Customer segment comparison with confirmed filters and computed report](docs/images/customer-segmentation-comparison.png)
-
-The model extracts criteria and selects actions from a state-dependent schema.
-Python validates scope, limits execution and renders the report from computed
-aggregates. A deterministic scope guard rejects known unsupported requirements
-before model inference; additional requirements are checked during extraction.
-
-The comparison is intentionally narrow: two or three supported contract types,
-one shared inclusive minimum predicted churn probability, customer counts and
-average monthly charges and predicted probabilities. It is not an autonomous analyst.
+For local configuration and customer-specific datasets, see
+[Getting started](docs/getting-started.md) and [Data](docs/data.md).
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[User] --> T[Text-to-SQL UI]
-    U --> C[Comparison UI]
-    T --> A[Structured decisions and SQL policy]
-    C --> B[Scope guard, confirmed criteria and bounded agent]
-    A --> L[Shared Ollama client]
-    B --> L
-    L --> O[Local Ollama server]
-    A --> D1[Read-only DuckDB: customer data]
-    B --> D2[Parameterized DuckDB aggregate tools]
-    D2 --> R[Deterministic report]
+    S[CSV / Parquet / DuckDB] --> I[Dataset import]
+    I --> D[Local DuckDB]
+    D --> M[Schema and business metadata]
+
+    U[User question] --> A[Structured decision generation]
+    M --> A
+    A --> P[Provider selection]
+
+    P --> O[Ollama]
+    P --> OA[OpenAI]
+
+    O --> V[Decision and SQL validation]
+    OA --> V
+
+    V --> E[Read-only SQL execution]
+    D --> E
+    E --> R[Result table and CSV]
 ```
 
-Language interpretation is separated from validation, data access and numerical
-computation. The shared client centralizes model requests, timeout configuration
-and typed communication errors. The criteria module centralizes contract and
-probability validation without model or database dependencies.
+Language interpretation is separated from validation, data access
+and numerical computation.
 
-The model does not receive individual query result rows. Comparison planning
-receives computed aggregate observations only.
+Both Text-to-SQL providers use the same SQL policy.
+Provider failures do not trigger automatic fallback.
 
-See [Architecture and implementation](docs/architecture.md) for detailed flows,
-package responsibilities and execution safeguards.
+The bounded comparison application uses a separate execution flow
+with confirmed criteria and parameterized aggregate tools.
+
+See [Architecture](docs/architecture.md).
 
 ## Technology stack
 
-Python 3.12 · Ollama · Streamlit · DuckDB · SQLGlot · pandas · PyArrow · uv ·
-Docker Compose · pytest · Ruff · GitHub Actions.
+Python 3.12 · OpenAI Responses API · Ollama · Streamlit · DuckDB ·
+SQLGlot · pandas · PyArrow · uv · Docker Compose · pytest · Ruff ·
+GitHub Actions.
 
-The comparison loop is implemented directly in Python without an external
-agent framework.
+## Testing
 
-## Testing and evaluation
-
-Automated software tests do not require live model inference:
+Automated tests do not require live model inference.
 
 ```bash
 uv sync --locked --dev
-uv run ruff check src tests scripts streamlit_app.py streamlit_agent_demo.py
+uv run ruff check .
 uv run pytest -q
 ```
 
-Latest validation: 2026-11-27.
+GitHub Actions runs automated software tests and deterministic
+container smoke tests.
 
-| Validation | Model | Result |
-| --- | --- | --- |
-| Automated tests | Not required | 296 passed |
-| Streamlit integration tests (included above) | Not required | 18/18 |
-| Text-to-SQL reference evaluation | `qwen2.5-coder:3b` | 9/9 |
-| Single-segment tool decisions | `qwen2.5-coder:3b` | 7/7 |
-| Comparison clarification | `qwen2.5:14b` | Passed |
-| Comparison end-to-end | `qwen2.5:14b` | 8/8 |
-| Docker build and health checks | Not required | Passed |
-| Docker deterministic smoke tests | Not required | Both passed |
-| Docker functional verification | Both default models | Passed |
+## Privacy and system boundaries
 
-Both containerized applications were verified with their configured language
-models, including clarification, SQL execution, controlled tool execution,
-unsupported requirement rejection and computed comparison reporting.
+- Dataset import and SQL execution run locally.
+- Customer data is mounted read-only.
+- Questions, schema and business metadata are transmitted to the selected provider.
+- Query result tables are not sent back to the generation model.
+- Only a restricted single-table SQL subset is supported.
+- Multi-table joins, subqueries and database writes are unsupported.
+- Authentication, public hosting and live database synchronization are not included.
+- Generated SQL may misinterpret user intent and requires appropriate review.
 
-These are small development reference suites, not independent accuracy benchmarks.
+The application is intended for trusted local users.
 
-GitHub Actions is configured to run the automated test suite and independent
-container smoke tests for both applications without live model inference.
-
-See [Testing, CI and model evaluation](docs/evaluation.md) for commands,
-detailed results and evaluation methodology.
-
-## System scope and design boundaries
-
-- Text-to-SQL supports one customer table; joins, subqueries and writes are not permitted.
-- Generated SQL and extracted criteria can misinterpret user intent.
-- Comparison supports a fixed analytical scope; additional filters and different segment thresholds are unsupported.
-- Predicted churn probabilities are not observed churn outcomes.
-- Synthetic scores and retention values are demonstration inputs, not trained model outputs.
-- This is a local portfolio prototype, not a production-ready or multi-tenant service.
-
-See [System scope and production readiness](docs/scope.md).
+See [System scope](docs/scope.md).
 
 ## Documentation
 
 | Document | Contents |
-| --- | --- |
-| [Getting started](docs/getting-started.md) | Docker, local setup, model settings and troubleshooting |
-| [Architecture](docs/architecture.md) | Execution flows, package structure and safeguards |
-| [Usage](docs/usage.md) | Example requests, clarification, SQL scope, CLI and exports |
-| [Data](docs/data.md) | Synthetic fixtures, scored export and import instructions |
-| [Evaluation](docs/evaluation.md) | Tests, smoke checks, CI and live-model reference results |
-| [System scope](docs/scope.md) | Functional boundaries and production considerations |
+|---|---|
+| [Getting started](docs/getting-started.md) | Installation and configuration |
+| [Architecture](docs/architecture.md) | Execution flows and safeguards |
+| [Usage](docs/usage.md) | Example requests and application usage |
+| [Data](docs/data.md) | Supported datasets and import |
+| [Evaluation](docs/evaluation.md) | Tests, CI and reference evaluations |
+| [System scope](docs/scope.md) | Functional boundaries and limitations |
 
 ## Case studies
 
 - [English case study](docs/llm_customer_segmentation_case_study_en.pdf)
 - [Deutsche Projektübersicht](docs/llm_customer_segmentation_case_study_de.pdf)
 
-The existing case studies describe the original Text-to-SQL application, not the
-later bounded comparison workflow.
-
-This independent reference project provides a foundation for specialized customer
-analytics and AI-assisted data workflows, emphasizing controlled execution,
-inspectable results and reproducible local deployment.
+The existing case studies describe the original customer segmentation
+application. The generic assistant extends this foundation to
+customer-specific structured datasets.

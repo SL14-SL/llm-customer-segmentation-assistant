@@ -1,6 +1,6 @@
 [project]
 name = "customer-segmentation-assistant"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local LLM-powered customer analytics with validated Text-to-SQL and bounded segment comparison."
 readme = "README.md"
 authors = [
@@ -9,6 +9,7 @@ authors = [
 requires-python = ">=3.12.9"
 dependencies = [
     "duckdb>=2.0.0",
+    "openai>=3.0.0",
     "pandas>=3.1.0",
     "pyarrow>=26.0.0",
     "sqlglot>=30.24.0",
@@ -24,6 +25,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.16.2",
     "pytest>=9.1.1",
     "ruff>=0.17.2",
 ]

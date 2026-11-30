@@ -2,7 +2,7 @@
 
 [Back to project overview](../README.md)
 
-## Quick start with Docker
+## Quick start with Docker – Reference applications
 
 The self-contained Docker environment includes both applications,
 a shared Ollama server and separate synthetic datasets.
@@ -123,6 +123,58 @@ OLLAMA_TIMEOUT_SECONDS=300 docker compose up -d
 
 Alternatively set these variables in a local `.env` file. The Docker environment uses its own Ollama server. Both UI ports bind to loopback; the Ollama API is not published to the host.
 
+## Generic customer deployment
+
+The generic Text-to-SQL application uses the separate
+`compose.customer.yaml` configuration.
+
+It supports customer-specific CSV, Parquet and DuckDB
+datasets and either OpenAI or Ollama generation.
+
+Copy the configuration template:
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Configure the customer data directory, host user and group IDs,
+selected provider and optional metadata path.
+
+Customer datasets must be imported before application startup.
+See [Data](data.md) for supported formats and import behavior.
+
+The prepare service provides container-based dataset import
+without requiring a local Python installation.
+
+Build and start a deployment after preparing the customer data:
+
+```bash
+docker compose -f compose.customer.yaml build app
+docker compose -f compose.customer.yaml up -d app
+```
+
+The default application URL is http://localhost:8502.
+
+Use a different `SQL_HOST_PORT` when running the customer
+application alongside the reference demos.
+
+For OpenAI, configure your own API key and a supported model.
+
+For Ollama, a separate running server and installed model
+are required. The server must be reachable from Docker.
+
+Stop the customer deployment:
+
+```bash
+docker compose -f compose.customer.yaml down
+```
+
+Imported databases and source files remain on the host.
+
+Customer-specific configuration and credentials must
+not be committed to version control.
+
 ## Local installation without Docker
 
 Both applications can also be run directly using a local
@@ -222,7 +274,7 @@ No upstream churn dataset is required.
 
 For an upstream scored dataset, see [Data](data.md).
 
-## Configuration
+## Reference application configuration
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
@@ -233,7 +285,13 @@ For an upstream scored dataset, see [Data](data.md).
 | `CUSTOMER_DATABASE` | `data/customers.duckdb` | Text-to-SQL database |
 | `SYNTHETIC_DEMO` | Unset | Enable synthetic-data notice when set to `1` |
 
-All five model integrations use `config.py` and `llm/client.py`. The timeout is passed to both application containers. It is not an overall workflow deadline. The client does not automatically retry failed requests.
+The Ollama-based reference workflows use the shared
+configuration and model client.
+
+The timeout applies to individual model requests rather
+than the entire workflow.
+
+The client does not automatically retry failed requests.
 
 Within Docker, both applications connect to:
 
@@ -250,6 +308,34 @@ to select the model for each Python process independently.
 
 The Docker Text-to-SQL service selects the generated
 300-customer database and enables the synthetic-data notice.
+
+## Customer deployment configuration
+
+| Variable | Purpose |
+|---|---|
+| `SQL_DATA_DIR` | Host directory containing customer data |
+| `SQL_UID`, `SQL_GID` | Non-root container user and group IDs |
+| `SQL_HOST_PORT` | Local browser port |
+| `SQL_PROVIDER` | OpenAI or Ollama |
+| `DATASET_METADATA` | Optional metadata file |
+| `OPENAI_API_KEY` | OpenAI API credentials |
+| `OPENAI_MODEL` | OpenAI model |
+| `OPENAI_TIMEOUT_SECONDS` | OpenAI request timeout |
+| `OLLAMA_BASE_URL` | Reachable Ollama server |
+| `OLLAMA_MODEL` | Installed Ollama model |
+| `OLLAMA_TIMEOUT_SECONDS` | Ollama request timeout |
+
+Default values are documented in `.env.example`.
+
+The customer Compose configuration enables customer mode
+and selects `/customer_data/dataset.duckdb` as the imported
+database.
+
+For direct Python execution, customer mode is selected through
+`SQL_ASSISTANT_MODE=customer` and an explicitly configured
+`CUSTOMER_DATABASE`.
+
+Provider selection is explicit. No automatic fallback occurs.
 
 ### Shared application theme
 
@@ -271,3 +357,7 @@ model interaction and comparison logic.
 - An incomplete or invalid model response is rejected; retry manually or rephrase the request.
 - For a missing database, generate the synthetic data or configure `CUSTOMER_DATABASE`.
 - `docker compose down` preserves named volumes. Do not add `-v` unless you intend to delete their contents.
+- For OpenAI errors, verify credentials, API credit, model availability and project permissions.
+- For customer deployment errors, check the imported database, metadata path and host file permissions.
+- For Ollama customer deployments, verify endpoint reachability from the container.
+- A healthy Streamlit endpoint does not establish successful database access or model generation.

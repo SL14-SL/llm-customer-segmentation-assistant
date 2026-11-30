@@ -5,35 +5,46 @@
 This document defines the supported application scope, architectural
 boundaries, resource considerations and requirements for production use.
 
-The project deliberately focuses on controlled, transparent and
-verifiable customer analytics rather than unrestricted autonomous
+The project focuses on controlled, transparent and verifiable
+structured data analytics rather than unrestricted autonomous
 data analysis.
 
 ## Text-to-SQL Assistant
 
 ### Supported Scope
 
-- Natural-language analytics against a single customer table.
-- One scored customer dataset per application instance.
-- Read-only customer queries and aggregate calculations.
-- Clarification of missing or ambiguous request criteria.
-- Explicitly supplied risk thresholds.
+- Natural-language analytics against a single structured table.
+- CSV, Parquet and DuckDB source data.
+- Up to 100,000 rows and 30 columns.
+- Dynamic schema inspection and optional business metadata.
+- English and German questions.
+- OpenAI or local Ollama generation.
+- Read-only filtering, sorting, rankings and aggregations.
+- Clarification of missing or ambiguous requirements.
 - Inspection of generated SQL and downloadable query results.
 
 ### Design Boundaries
 
-The SQL policy restricts queries to a single supported table.
-Joins and general multi-table analytics are outside the current scope.
+The SQL policy restricts queries to a single supported table
+and an explicitly permitted SQL subset.
 
-The application operates on scored customer snapshots.
-Observed churn outcomes and historical churn-event or score analysis
-require additional data sources.
+Joins, subqueries, common table expressions, window functions,
+database writes and unrestricted SQL execution are unsupported.
 
-External information retrieval is outside the application scope.
+Extensive data cleaning, live database synchronization and
+external information retrieval are outside the current scope.
 
-Conversation context is retained during clarification within the
-current session. Completed queries are independent, and subsequent
-questions start a new request.
+The model can only interpret information represented by
+the imported schema and supplied business context.
+
+Conversation context is retained during clarification within
+the current session. Completed queries are independent.
+
+The original customer segmentation demo operates on scored
+customer snapshots.
+
+Observed churn outcomes and historical churn analysis require
+additional data sources.
 
 ### Model Reliability
 
@@ -93,16 +104,18 @@ Comparison reliability depends on the selected language model.
 
 ## Deployment Scope
 
-The project is designed as a local portfolio prototype
-demonstrating controlled AI-assisted customer analytics.
+The project supports isolated local customer deployments
+and reproducible customer analytics reference applications.
 
 Its architecture prioritizes:
 
-- Local model inference.
+- Explicit generation provider selection.
+- Local dataset import and SQL execution.
 - Read-only database access.
 - Validated model outputs.
 - Restricted tool execution.
 - Transparent analytical results.
+- Non-root customer application containers.
 - Explicit user confirmation for comparison execution.
 
 Customer contact, campaign execution and customer data
@@ -117,6 +130,37 @@ rather than measured business impact.
 The project does not establish the predictive accuracy of
 upstream churn scores.
 
+## Privacy and Data Processing
+
+Dataset import and numerical computation run locally.
+
+Questions, clarification context, dataset schema and business
+metadata are sent to the configured generation provider.
+
+Individual dataset rows and query result tables are not
+included in generation prompts.
+
+Questions and metadata may themselves contain sensitive
+information.
+
+OpenAI response storage is disabled at the request level,
+but this does not guarantee zero data retention.
+
+Ollama enables local inference when a trusted local server
+is configured.
+
+The application does not automatically fall back to another
+provider when generation fails.
+
+Customer datasets, credentials and confidential evaluation
+reports must not be committed to version control.
+
+The read-only SQL policy is an execution safeguard, not
+a substitute for authentication, authorization or tenant isolation.
+
+Only trusted local users and reviewed source datasets
+are within the current deployment scope.
+
 ## Resource Considerations
 
 Response times depend on hardware, model loading,
@@ -125,8 +169,15 @@ prompt processing and system load.
 Initial requests may take substantially longer than
 subsequent requests.
 
-The default Docker configuration uses two language models
-with approximately 11 GB of combined model storage.
+The default reference Docker configuration uses two language
+models with approximately 11 GB of combined model storage.
+
+Customer mode uses only the explicitly selected provider
+and model.
+
+OpenAI deployments do not require local model storage.
+Ollama deployments require sufficient resources for
+the selected model.
 
 The 14B comparison model requires more memory and
 computational resources than the 3B Text-to-SQL model.
@@ -143,6 +194,9 @@ network timeout.
 
 The default timeout is 180 seconds and can be adjusted
 through `OLLAMA_TIMEOUT_SECONDS`.
+
+OpenAI requests use the separately configurable
+`OPENAI_TIMEOUT_SECONDS` setting, also defaulting to 180 seconds.
 
 This timeout applies to individual model requests rather
 than the entire comparison workflow.

@@ -4,6 +4,7 @@ import pytest
 
 from customer_segmentation_assistant.llm.error_messages import (
     format_ollama_error,
+    format_openai_error,
 )
 from customer_segmentation_assistant.llm.exceptions import (
     OllamaConnectionError,
@@ -11,6 +12,12 @@ from customer_segmentation_assistant.llm.exceptions import (
     OllamaHTTPError,
     OllamaResponseError,
     OllamaTimeoutError,
+    OpenAIConfigurationError,
+    OpenAIConnectionError,
+    OpenAIHTTPError,
+    OpenAIProviderError,
+    OpenAIResponseError,
+    OpenAITimeoutError,
 )
 
 
@@ -61,3 +68,56 @@ def test_does_not_expose_internal_exception_details():
     message = format_ollama_error(error)
 
     assert "DO-NOT-DISPLAY" not in message
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            OpenAIConfigurationError("Invalid OPENAI_API_KEY"),
+            "OPENAI_API_KEY",
+        ),
+        (
+            OpenAITimeoutError("Technical timeout"),
+            "timed out",
+        ),
+        (
+            OpenAIConnectionError("Technical error"),
+            "Could not connect",
+        ),
+        (
+            OpenAIHTTPError(401),
+            "API credentials",
+        ),
+        (
+            OpenAIHTTPError(403),
+            "permissions",
+        ),
+        (
+            OpenAIHTTPError(404),
+            "OPENAI_MODEL",
+        ),
+        (
+            OpenAIHTTPError(429),
+            "usage limit",
+        ),
+        (
+            OpenAIHTTPError(500),
+            "server error",
+        ),
+        (
+            OpenAIHTTPError(400),
+            "HTTP 400",
+        ),
+        (
+            OpenAIResponseError("Invalid response"),
+            "No SQL query has been accepted",
+        ),
+        (
+            OpenAIProviderError("Unknown error"),
+            "OpenAI request failed",
+        ),
+    ],
+)
+def test_formats_openai_errors(error, expected):
+    assert expected in format_openai_error(error)

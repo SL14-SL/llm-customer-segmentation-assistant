@@ -73,3 +73,44 @@ def test_accepts_unsupported_response():
 def test_rejects_invalid_unsupported_response(payload):
     with pytest.raises(ValueError):
         parse_decision(json.dumps(payload))
+
+
+def test_accepts_generic_dataset_query():
+    sql = "SELECT SUM(revenue) FROM dataset"
+
+    decision = parse_decision(
+        json.dumps(
+            {
+                "kind": "query",
+                "sql": sql,
+            }
+        ),
+        table_name="dataset",
+    )
+
+    assert decision == QueryDecision(sql=sql)
+
+
+def test_generic_decision_rejects_customers_table():
+    with pytest.raises(ValueError):
+        parse_decision(
+            json.dumps(
+                {
+                    "kind": "query",
+                    "sql": "SELECT * FROM customers",
+                }
+            ),
+            table_name="dataset",
+        )
+
+
+def test_default_decision_rejects_dataset_table():
+    with pytest.raises(ValueError):
+        parse_decision(
+            json.dumps(
+                {
+                    "kind": "query",
+                    "sql": "SELECT * FROM dataset",
+                }
+            )
+        )
