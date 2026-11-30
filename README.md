@@ -240,6 +240,5 @@ See [System scope](docs/scope.md).
 - [English case study](docs/llm_customer_segmentation_case_study_en.pdf)
 - [Deutsche Projektübersicht](docs/llm_customer_segmentation_case_study_de.pdf)
 
-The existing case studies describe the original customer segmentation
-application. The generic assistant extends this foundation to
-customer-specific structured datasets.
+The case studies describe the generic Text-to-SQL assistant,
+its controlled execution, customer deployment and validation results.
