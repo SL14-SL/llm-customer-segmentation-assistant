@@ -6,6 +6,7 @@
 
 ### Docker deployment
 
+
 ```mermaid
 flowchart TD
     U["User"]
@@ -13,20 +14,29 @@ flowchart TD
     U --> A["Text-to-SQL Assistant<br/>localhost:8502"]
     U --> B["Segment Comparison<br/>localhost:8503"]
 
-    A -->|"3B model"| O["Shared Ollama server"]
+    A -->|"3B model"| O["Shared Ollama Server"]
     B -->|"14B model"| O
 
-    A --> D1["DuckDB<br/>300 synthetic customers"]
-    B --> D2["DuckDB<br/>6 synthetic customers"]
+    A --> D1[("DuckDB<br/>300 Synthetic Customers")]
+    B --> D2[("DuckDB<br/>6 Synthetic Customers")]
 
-    O --> V1["Persistent model volume"]
-    D1 --> V2["Persistent demo volume"]
-    D2 --> V3["Persistent comparison volume"]
+    O --> V1[("Persistent Model Volume")]
+    D1 --> V2[("Persistent Demo Volume")]
+    D2 --> V3[("Persistent Comparison Volume")]
 
-    M1["Text-to-SQL model initialization"] --> O
-    M2["Comparison model initialization"] --> O
+    M1["Text-to-SQL Model Initialization"] --> O
+    M2["Comparison Model Initialization"] --> O
     M1 -.-> M2
+
+    classDef infrastructure fill:#E8F0ED,stroke:#8BA99E,color:#123B35
+    classDef automation fill:#D8F3E8,stroke:#00866E,color:#123B35
+
+    class U,O,D1,D2,V1,V2,V3 infrastructure
+    class A,B,M1,M2 automation
+
+    linkStyle default stroke:#8BA99E,stroke-width:1.5px
 ```
+
 
 Both applications use the same project image configuration and
 share the Ollama server.
@@ -41,16 +51,28 @@ The applications can select different models independently.
 
 ### Generic customer deployment
 
+
 ```mermaid
 flowchart TD
-    S["CSV / Parquet / DuckDB"] --> P["Prepare container"]
-    P --> D["Imported DuckDB dataset"]
-    M["Optional business metadata"] --> A["Application container"]
-    D -->|"Read-only access"| A
-    U["Local user"] --> A
+    S["CSV / Parquet / DuckDB"] --> P["Prepare Container"]
+    P --> D[("Imported DuckDB Dataset")]
+    M["Optional Business Metadata"] --> A["Application Container"]
+    D -->|"Read-only Access"| A
+    U["Local User"] --> A
     A --> O["OpenAI or Ollama"]
-    A --> R["SQL, result table and CSV"]
+    A --> R["SQL, Result Table and CSV"]
+
+    classDef infrastructure fill:#E8F0ED,stroke:#8BA99E,color:#123B35
+    classDef automation fill:#D8F3E8,stroke:#00866E,color:#123B35
+    classDef success fill:#00866E,stroke:#006B58,color:#FFFFFF
+
+    class S,D,M,U,O infrastructure
+    class P,A automation
+    class R success
+
+    linkStyle default stroke:#8BA99E,stroke-width:1.5px
 ```
+
 
 The customer deployment uses a separate `compose.customer.yaml`
 configuration.
@@ -69,22 +91,38 @@ not start its own Ollama server.
 
 ### Text-to-SQL execution flow
 
+
 ```mermaid
 flowchart TD
-    A["User question"] --> P["Structured decision generation"]
-    M["Dataset schema and business metadata"] --> P
-    P --> B["Selected generation provider"]
-    B --> C{"Validated decision"}
+    A["User Question"] --> P["Structured Decision Generation"]
+    M["Dataset Schema and Business Metadata"] --> P
+    P --> B["Selected Generation Provider"]
+    B --> C{"Validated Decision"}
 
-    C -->|Clarification| D["Ask for missing criteria"]
+    C -->|Clarification| D["Ask for Missing Criteria"]
     D --> P
 
-    C -->|Unsupported| E["Explain unsupported requirement"]
+    C -->|Unsupported| E["Explain Unsupported Requirement"]
 
-    C -->|Query| F["SQL policy validation"]
-    F --> G["Read-only DuckDB query"]
-    G --> H["Table and optional CSV download"]
+    C -->|Query| F["SQL Policy Validation"]
+    F --> G["Read-only DuckDB Query"]
+    G --> H["Table and Optional CSV Download"]
+
+    classDef infrastructure fill:#E8F0ED,stroke:#8BA99E,color:#123B35
+    classDef automation fill:#D8F3E8,stroke:#00866E,color:#123B35
+    classDef success fill:#00866E,stroke:#006B58,color:#FFFFFF
+    classDef terracotta fill:#F3E2DC,stroke:#BF735F,color:#633C32
+    classDef pending fill:#FFF2D6,stroke:#C9A04A,color:#70591E
+
+    class A,M,B infrastructure
+    class P,C,F,G automation
+    class D pending
+    class E terracotta
+    class H success
+
+    linkStyle default stroke:#8BA99E,stroke-width:1.5px
 ```
+
 
 The language model interprets the user's request and proposes
 a structured decision.
@@ -114,38 +152,53 @@ SQL policy and result execution logic.
 
 ### Bounded comparison execution flow
 
+
 ```mermaid
 flowchart TD
-    A["User message"] --> S["Deterministic scope guard"]
+    A["User Message"] --> S["Deterministic Scope Guard"]
 
-    S -->|Known unsupported requirement| X["Explain unsupported requirement"]
-    S -->|No known violation| B["Model extracts criteria and requirements"]
+    S -->|Known Unsupported Requirement| X["Explain Unsupported Requirement"]
+    S -->|No Known Violation| B["Model Extracts Criteria and Requirements"]
 
-    B --> C["Python validates and normalizes criteria"]
-
+    B --> C["Python Validates and Normalizes Criteria"]
     C --> D{"Decision"}
 
     D -->|Unsupported| X
-    D -->|Clarification| E["Ask for missing criteria"]
+    D -->|Clarification| E["Ask for Missing Criteria"]
     E --> A
 
-    D -->|Comparison| F["User reviews filters"]
-    F --> G["User starts comparison"]
+    D -->|Comparison| F["User Reviews Filters"]
+    F --> G["User Starts Comparison"]
 
-    G --> H["Model selects permitted action"]
+    G --> H["Model Selects Permitted Action"]
     H --> I{"Action"}
 
-    I -->|Tool call| J["Validate and query one segment"]
-    J --> K["Return computed aggregate observation"]
+    I -->|Tool Call| J["Validate and Query One Segment"]
+    J --> K["Return Computed Aggregate Observation"]
     K --> H
 
-    I -->|Finish| L["Verify complete segment coverage"]
-    L --> M["Render deterministic report"]
-    M --> N["Optional JSON download"]
+    I -->|Finish| L["Verify Complete Segment Coverage"]
+    L --> M["Render Deterministic Report"]
+    M --> N["Optional JSON Download"]
 
-    X --> R["Start a new comparison"]
+    X --> R["Start a New Comparison"]
     R --> A
+
+    classDef infrastructure fill:#E8F0ED,stroke:#8BA99E,color:#123B35
+    classDef automation fill:#D8F3E8,stroke:#00866E,color:#123B35
+    classDef success fill:#00866E,stroke:#006B58,color:#FFFFFF
+    classDef terracotta fill:#F3E2DC,stroke:#BF735F,color:#633C32
+    classDef pending fill:#FFF2D6,stroke:#C9A04A,color:#70591E
+
+    class A,R infrastructure
+    class S,B,C,D,G,H,I,J,K,L automation
+    class E,F pending
+    class X terracotta
+    class M,N success
+
+    linkStyle default stroke:#8BA99E,stroke-width:1.5px
 ```
+
 
 The comparison workflow separates language understanding from
 scope validation, data access, execution control and numerical

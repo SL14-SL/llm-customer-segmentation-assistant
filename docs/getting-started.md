@@ -123,57 +123,20 @@ OLLAMA_TIMEOUT_SECONDS=300 docker compose up -d
 
 Alternatively set these variables in a local `.env` file. The Docker environment uses its own Ollama server. Both UI ports bind to loopback; the Ollama API is not published to the host.
 
-## Generic customer deployment
+## Customer Deployment
 
-The generic Text-to-SQL application uses the separate
-`compose.customer.yaml` configuration.
+The generic Text-to-SQL assistant supports separate customer
+datasets imported from CSV, Parquet, or DuckDB.
 
-It supports customer-specific CSV, Parquet and DuckDB
-datasets and either OpenAI or Ollama generation.
+Customer deployments use an isolated Docker Compose configuration
+with read-only data access, optional business metadata, and
+explicit OpenAI or Ollama provider selection.
 
-Copy the configuration template:
+Customer-specific installation requires dataset assessment,
+configuration, and analytical quality validation.
 
-```bash
-cp .env.example .env
-chmod 600 .env
-```
-
-Configure the customer data directory, host user and group IDs,
-selected provider and optional metadata path.
-
-Customer datasets must be imported before application startup.
-See [Data](data.md) for supported formats and import behavior.
-
-The prepare service provides container-based dataset import
-without requiring a local Python installation.
-
-Build and start a deployment after preparing the customer data:
-
-```bash
-docker compose -f compose.customer.yaml build app
-docker compose -f compose.customer.yaml up -d app
-```
-
-The default application URL is http://localhost:8502.
-
-Use a different `SQL_HOST_PORT` when running the customer
-application alongside the reference demos.
-
-For OpenAI, configure your own API key and a supported model.
-
-For Ollama, a separate running server and installed model
-are required. The server must be reachable from Docker.
-
-Stop the customer deployment:
-
-```bash
-docker compose -f compose.customer.yaml down
-```
-
-Imported databases and source files remain on the host.
-
-Customer-specific configuration and credentials must
-not be committed to version control.
+See [Data](data.md) for supported dataset formats and
+[System Scope](scope.md) for deployment boundaries.
 
 ## Local installation without Docker
 
@@ -309,35 +272,7 @@ to select the model for each Python process independently.
 The Docker Text-to-SQL service selects the generated
 300-customer database and enables the synthetic-data notice.
 
-## Customer deployment configuration
-
-| Variable | Purpose |
-|---|---|
-| `SQL_DATA_DIR` | Host directory containing customer data |
-| `SQL_UID`, `SQL_GID` | Non-root container user and group IDs |
-| `SQL_HOST_PORT` | Local browser port |
-| `SQL_PROVIDER` | OpenAI or Ollama |
-| `DATASET_METADATA` | Optional metadata file |
-| `OPENAI_API_KEY` | OpenAI API credentials |
-| `OPENAI_MODEL` | OpenAI model |
-| `OPENAI_TIMEOUT_SECONDS` | OpenAI request timeout |
-| `OLLAMA_BASE_URL` | Reachable Ollama server |
-| `OLLAMA_MODEL` | Installed Ollama model |
-| `OLLAMA_TIMEOUT_SECONDS` | Ollama request timeout |
-
-Default values are documented in `.env.example`.
-
-The customer Compose configuration enables customer mode
-and selects `/customer_data/dataset.duckdb` as the imported
-database.
-
-For direct Python execution, customer mode is selected through
-`SQL_ASSISTANT_MODE=customer` and an explicitly configured
-`CUSTOMER_DATABASE`.
-
-Provider selection is explicit. No automatic fallback occurs.
-
-### Shared application theme
+## Shared application theme
 
 Both Streamlit interfaces use a common visual configuration.
 
@@ -358,6 +293,4 @@ model interaction and comparison logic.
 - For a missing database, generate the synthetic data or configure `CUSTOMER_DATABASE`.
 - `docker compose down` preserves named volumes. Do not add `-v` unless you intend to delete their contents.
 - For OpenAI errors, verify credentials, API credit, model availability and project permissions.
-- For customer deployment errors, check the imported database, metadata path and host file permissions.
-- For Ollama customer deployments, verify endpoint reachability from the container.
 - A healthy Streamlit endpoint does not establish successful database access or model generation.

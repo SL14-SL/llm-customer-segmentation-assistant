@@ -160,26 +160,21 @@ artifacts when repeating the evaluation.
 Reports are stored under `data/customer_evaluation/reports/`
 and are excluded from Git.
 
-### Customer-specific evaluation
+### Customer-Specific Evaluation
 
-The generic evaluator supports:
+The generic evaluation framework supports customer-specific
+datasets, business metadata, and independently defined
+reference results.
 
-- Customer-specific datasets and business metadata.
-- Independently defined reference results.
-- Query, clarification and unsupported decisions.
-- Ordered and unordered result comparisons.
-- Optional expected column names.
-- Configurable numerical tolerances.
-- Clarification follow-up requests.
-- Structured JSON evaluation reports.
+It verifies query results, clarification behavior, unsupported
+requests, numerical tolerances, and result ordering.
 
-Available configuration options:
+Structured evaluation reports support repeatable quality
+assessment without requiring an LLM-based judge for
+numerical result comparison.
 
-```bash
-uv run python scripts/evaluate_customer_dataset.py --help
-```
-
-No LLM-based judge is required for numerical result comparison.
+Customer-specific validation requires representative business
+questions and independently verified expected results.
 
 ## Customer analytics reference applications
 

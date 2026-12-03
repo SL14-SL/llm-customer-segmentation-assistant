@@ -35,39 +35,16 @@ databases are not overwritten.
 The imported schema is inspected dynamically and is not
 restricted to the original customer segmentation schema.
 
-#### Import example
+#### Business Metadata
 
-```bash
-uv run python -m customer_segmentation_assistant.storage.import_data \
-  --source customer_data/source/dataset.csv \
-  --database customer_data/dataset.duckdb
-```
+Optional business metadata provides dataset descriptions,
+column meanings, metric definitions, business rules,
+and suggested analytical questions.
 
-Parquet files use the same command with the corresponding
-source path.
+Column references must match the imported schema.
 
-DuckDB sources additionally require `--source-table`
-to select the source table or view.
-
-CSV import uses automatic type inference. Identifiers,
-leading zeros, dates, numeric values and missing data
-should be reviewed after import.
-
-#### Business metadata
-
-An optional JSON metadata file provides additional
-business context:
-
-- `title`: application title.
-- `description`: dataset description.
-- `columns`: column descriptions.
-- `business_rules`: metric definitions and domain rules.
-- `example_questions`: suggested user requests.
-
-Column names must match the imported schema.
-
-Metadata helps the model interpret questions but does not
-modify source values or guarantee correct interpretation.
+Metadata helps the model interpret analytical requests but
+does not modify source values or guarantee correct interpretation.
 
 ### Synthetic retail evaluation dataset
 

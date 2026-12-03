@@ -15,3 +15,6 @@ __pycache__/
 
 # Windows download metadata
 *:Zone.Identifier
+
+# Private customer deployment documentation
+/docs/customer-deployment.md
